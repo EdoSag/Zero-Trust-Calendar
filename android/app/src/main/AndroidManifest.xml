@@ -18,6 +18,7 @@
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <application
+        android:allowBackup="false"
         android:label="ZT Calendar"
         android:supportsRtl="true"
         android:name="${applicationName}"
