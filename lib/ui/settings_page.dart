@@ -43,6 +43,9 @@ class CalendarSettingsPage extends ConsumerWidget {
     final s = ref.watch(calendarSettingsProvider);
     final ctrl = ref.read(calendarSettingsProvider.notifier);
     final weekStart = s.weekStart;
+    // Booking pages and meeting polls are served from the account: events
+    // kept on this device only have neither.
+    final local = ref.watch(ztLocalVaultOpenProvider);
 
     return ZtSettingsPage(
       showSyncStatus: true,
@@ -65,22 +68,24 @@ class CalendarSettingsPage extends ConsumerWidget {
             MaterialPageRoute<void>(builder: (_) => const CalendarsPage()),
           ),
         ),
-        ListTile(
-          leading: const Icon(Icons.event_available_outlined),
-          title: Text(context.l10n.bookingPages),
-          subtitle: Text(context.l10n.bookingPagesHint),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const BookingPagesPage()),
+        if (!local) ...[
+          ListTile(
+            leading: const Icon(Icons.event_available_outlined),
+            title: Text(context.l10n.bookingPages),
+            subtitle: Text(context.l10n.bookingPagesHint),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const BookingPagesPage()),
+            ),
           ),
-        ),
-        ListTile(
-          leading: const Icon(Icons.how_to_vote_outlined),
-          title: Text(context.l10n.meetingPolls),
-          subtitle: Text(context.l10n.meetingPollsHint),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const MeetingPollsPage()),
+          ListTile(
+            leading: const Icon(Icons.how_to_vote_outlined),
+            title: Text(context.l10n.meetingPolls),
+            subtitle: Text(context.l10n.meetingPollsHint),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const MeetingPollsPage()),
+            ),
           ),
-        ),
+        ],
         const WorkingHoursTile(),
         ListTile(
           leading: const Icon(Icons.public),
@@ -114,7 +119,7 @@ class CalendarSettingsPage extends ConsumerWidget {
           leading: const Icon(Icons.phone_android),
           title: Text(context.l10n.showOnThisPhoneX),
           subtitle: Text(
-            s.phoneCalendarIdsFor(ref.read(accountServiceProvider).currentUserId).isEmpty
+            s.phoneCalendarIdsFor(ref.read(ztVaultOwnerProvider)).isEmpty
                 ? context.l10n.offForYourWatchCar
                 : context.l10n.onForSomeCalendarsCopied,
           ),

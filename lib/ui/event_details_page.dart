@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:zero_trust_core/zero_trust_core.dart';
 
 import '../data/calendar_store.dart';
 import '../data/time_links.dart';
@@ -443,7 +444,8 @@ class EventDetailsPage extends ConsumerWidget {
                 title: Text(context.l10n.someGuestsAreNoLonger),
               ),
           ],
-          if (!readOnly) ...[
+          // ZT Notes is read through the account: nothing to link without one.
+          if (!readOnly && !ref.watch(ztLocalVaultOpenProvider)) ...[
             const Divider(),
             ListTile(
               leading: const Icon(Icons.sticky_note_2_outlined),
