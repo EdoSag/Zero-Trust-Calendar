@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
+import 'package:zero_trust_core/zero_trust_core.dart';
 import 'package:zt_assist/zt_assist.dart';
 
 import '../app/calendar_settings.dart';
@@ -44,7 +45,8 @@ class _QuickAddSheet extends ConsumerStatefulWidget {
 
 class _QuickAddSheetState extends ConsumerState<_QuickAddSheet> {
   final _text = TextEditingController();
-  late bool _task = widget.task;
+  // Tasks go to ZT Tasks through the account: without one, only events.
+  late bool _task = widget.task && !ref.read(ztLocalVaultOpenProvider);
   bool _saving = false;
 
   /// Whether ZT Assist is on this phone: its button is offered only then.
@@ -296,6 +298,7 @@ class _QuickAddSheetState extends ConsumerState<_QuickAddSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (!ref.watch(ztLocalVaultOpenProvider))
           SegmentedButton<bool>(
             segments: [
               ButtonSegment(value: false, label: Text(context.l10n.event), icon: Icon(Icons.event)),
@@ -304,7 +307,7 @@ class _QuickAddSheetState extends ConsumerState<_QuickAddSheet> {
             selected: {_task},
             onSelectionChanged: (v) => setState(() => _task = v.first),
           ),
-          const SizedBox(height: 12),
+          if (!ref.watch(ztLocalVaultOpenProvider)) const SizedBox(height: 12),
           TextField(
             controller: _text,
             autofocus: true,

@@ -186,6 +186,51 @@ void main() {
     expectTappableOnScreen(tester, 'Join video call');
   });
 
+  testWidgets('without an account the quick add sheet offers events only',
+      (tester) async {
+    usePhoneScreen(tester);
+    await tester.pumpWidget(app(
+      Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showQuickAdd(context),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+      events,
+      overrides: [ztLocalVaultOpenProvider.overrideWithValue(true)],
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(SegmentedButton<bool>), findsNothing);
+    expectTappableOnScreen(tester, 'Add');
+  });
+
+  testWidgets('without an account event details offer no notes to link',
+      (tester) async {
+    usePhoneScreen(tester);
+    final event = CalendarEvent(
+      id: 'lunch',
+      title: 'Lunch',
+      start: today9,
+      end: today9.add(const Duration(hours: 1)),
+    );
+    for (final local in [false, true]) {
+      await tester.pumpWidget(app(
+        const EventDetailsPage(eventId: 'lunch'),
+        [...events, event],
+        overrides: [ztLocalVaultOpenProvider.overrideWithValue(local)],
+      ));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Link'), local ? findsNothing : findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('in Hebrew the editor is in Hebrew and laid out right to left',
       (tester) async {
     usePhoneScreen(tester);
