@@ -374,7 +374,9 @@ class DesktopBridgeController extends Notifier<DesktopBridgeState> {
 
   PreferencesStore get _prefs => ref.read(ztPreferencesStoreProvider);
 
-  String? get _me => ref.read(accountServiceProvider).currentUserId;
+  /// The account, or this device's own calendar when used without an
+  /// account.
+  String? get _me => ref.read(ztVaultOwnerProvider);
 
   bool get _mine => _owner != null && _owner == _me;
 

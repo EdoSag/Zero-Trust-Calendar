@@ -20,7 +20,7 @@ class PhoneCalendarPage extends ConsumerWidget {
     final calendars = ref.watch(calendarsProvider).value ?? const [ZtCalendarInfo.personal];
     final theme = Theme.of(context);
     const bridge = PhoneCalendarBridge();
-    final userId = ref.read(accountServiceProvider).currentUserId;
+    final userId = ref.read(ztVaultOwnerProvider);
     final enabled = settings.phoneCalendarIdsFor(userId);
 
     Future<void> toggle(ZtCalendarInfo c, bool on) async {

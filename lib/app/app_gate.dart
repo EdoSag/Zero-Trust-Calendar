@@ -39,20 +39,22 @@ import '../booking/booking_sync.dart';
 import '../widget/month_agenda_widgets.dart';
 import '../widget/my_day_widget.dart';
 import '../widget/up_next_widget.dart';
-import 'auth_providers.dart';
 import 'calendar_settings.dart';
 import 'package:zerotrust_calendar/l10n/l10n.dart';
 import 'email_links.dart';
 
-/// Routes between the shared account screens and the calendar.
-///
-/// Signed out: sign in or create an account. Signed in but locked (cold
-/// start, auto-lock): unlock with the account password or biometrics. A new
-/// recovery key is always shown, and confirmed, before the vault opens.
 /// The latest home screen widget tap not yet acted on. Set by [AppGate]
 /// whether or not the calendar is unlocked; taken by [CalendarHome].
 final ValueNotifier<Uri?> pendingWidgetTap = ValueNotifier<Uri?>(null);
 
+/// The shared account gate ([ZtAccountGate]) around the calendar, plus what
+/// Calendar itself does around it: home screen widget taps.
+///
+/// With an account: sign in, unlock with the password or biometrics,
+/// recovery key first. Without one ("Use without an account"): the events
+/// stay on this device under a key made on the device, and unlock with the
+/// phone's screen lock or the app passcode. Signing in later offers to move
+/// them into the account.
 class AppGate extends ConsumerStatefulWidget {
   const AppGate({super.key});
 
@@ -60,17 +62,12 @@ class AppGate extends ConsumerStatefulWidget {
   ConsumerState<AppGate> createState() => _AppGateState();
 }
 
-class _AppGateState extends ConsumerState<AppGate> with WidgetsBindingObserver {
-  /// Stays on the sign-in screen until it hands back a result, even though
-  /// Supabase reports the session a moment earlier.
-  late bool _signingIn = ref.read(currentUserProvider) == null;
-  UnlockResult? _awaitingRecoveryKey;
+class _AppGateState extends ConsumerState<AppGate> {
   StreamSubscription<Uri?>? _widgetTaps;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     // Widget taps are caught here, above the unlock screen, and kept until
     // CalendarHome is showing, so a tap made while locked still opens the
     // new-event editor once unlocked.
@@ -95,109 +92,44 @@ class _AppGateState extends ConsumerState<AppGate> with WidgetsBindingObserver {
   @override
   void dispose() {
     _widgetTaps?.cancel();
-    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
-  /// A key still waiting behind the recovery-key screen is zeroed when the
-  /// app leaves the foreground, so coming back asks for the password.
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
-      final UnlockResult? pending = _awaitingRecoveryKey;
-      if (pending != null) {
-        pending.dek.fillRange(0, pending.dek.length, 0);
-        setState(() => _awaitingRecoveryKey = null);
-      }
+  /// Calendar shows notes, tasks and contacts from the same account, so it
+  /// also derives those apps' keys while it holds the account key. Events
+  /// kept on this device only (no account) have no other apps to show.
+  Future<void> _beforeOpen(UnlockResult result) async {
+    final linked = ref.read(linkedKeysProvider.notifier);
+    if (result.local) {
+      linked.clear();
+    } else {
+      await linked.deriveFrom(result.dek);
     }
   }
 
-  Future<void> _onUnlocked(UnlockResult result) async {
-    // Calendar shows notes, tasks and contacts from the same account, so it
-    // also derives those apps' keys while it holds the account key.
-    await ref.read(linkedKeysProvider.notifier).deriveFrom(result.dek);
-    if (!mounted) return;
-    if (result.newRecoveryKey != null) {
-      setState(() {
-        _signingIn = false;
-        _awaitingRecoveryKey = result;
-      });
-      return;
-    }
-    setState(() => _signingIn = false);
-    ref.read(vaultControllerProvider.notifier).unlock(result.dek, legacyDek: result.legacyDek);
+  /// The account signed out (from Settings, the unlock screen, or another
+  /// device): its reminders and widgets go, and its events leave Android's
+  /// calendar.
+  void _onSignedOut() {
+    ref.read(reminderSchedulerProvider).cancelAll().ignore();
+    clearUpNext().ignore();
+    clearMyDay().ignore();
+    clearMonthAndAgenda().ignore();
+    ref.read(calendarSettingsProvider.notifier).update(
+      (x) => x.copyWith(phoneCalendarIds: const {}),
+    );
+    const PhoneCalendarBridge().sync(const []).catchError((Object _) => false);
   }
-
-  void _forgotPassword() => Navigator.of(context).push(
-    MaterialPageRoute<void>(builder: (_) => ZtForgotPasswordScreen(redirectTo: EmailLinks.passwordReset)),
-  );
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(vaultControllerProvider, (_, VaultState next) {
-      // Don't leave a page open over a locked vault.
-      if (next is VaultLocked) {
-        Navigator.of(context).popUntil((Route<dynamic> r) => r.isFirst);
-      }
-    });
-    ref.listen(currentUserProvider, (_, user) {
-      if (user == null) {
-        ref.read(vaultControllerProvider.notifier).lock();
-        ref.read(reminderSchedulerProvider).cancelAll().ignore();
-        clearUpNext().ignore();
-        clearMyDay().ignore();
-        clearMonthAndAgenda().ignore();
-        setState(() => _signingIn = true);
-      }
-    });
-
-    final UnlockResult? pending = _awaitingRecoveryKey;
-    if (pending != null) {
-      return ZtRecoveryKeyScreen(
-        recoveryKey: pending.newRecoveryKey!,
-        onDone: () {
-          setState(() => _awaitingRecoveryKey = null);
-          ref
-              .read(vaultControllerProvider.notifier)
-              .unlock(pending.dek, legacyDek: pending.legacyDek);
-        },
-      );
-    }
-
-    if (ref.watch(passwordRecoveryProvider)) {
-      return ZtResetPasswordScreen(
-        onUnlocked: (UnlockResult result) {
-          ref.read(passwordRecoveryProvider.notifier).done();
-          _onUnlocked(result);
-        },
-      );
-    }
-
-    // Signing out (from Settings, the unlock screen, or another device)
-    // takes this account's events out of Android's calendar.
-    ref.listen(currentUserProvider, (prev, next) {
-      if (prev != null && next == null) {
-        ref.read(calendarSettingsProvider.notifier).update(
-          (x) => x.copyWith(phoneCalendarIds: const {}),
-        );
-        const PhoneCalendarBridge().sync(const []).catchError((Object _) => false);
-      }
-    });
-    final user = ref.watch(currentUserProvider);
-    if (user == null || _signingIn) {
-      return ZtSignInScreen(emailRedirectTo: EmailLinks.confirmed, onUnlocked: _onUnlocked, onForgotPassword: _forgotPassword);
-    }
-
-    if (ref.watch(vaultControllerProvider) is VaultLocked) {
-      return ZtUnlockScreen(
-        email: user.email,
-        onUnlocked: _onUnlocked,
-        onSignOut: () => ref.read(accountServiceProvider).signOut(),
-        onForgotPassword: _forgotPassword,
-      );
-    }
-
-    return const CalendarHome();
+    return ZtAccountGate(
+      emailRedirectTo: EmailLinks.confirmed,
+      passwordResetRedirectTo: EmailLinks.passwordReset,
+      beforeOpen: _beforeOpen,
+      onSignedOut: _onSignedOut,
+      home: (_) => const CalendarHome(),
+    );
   }
 }
 
@@ -263,14 +195,17 @@ class _CalendarHomeState extends ConsumerState<CalendarHome> {
     _taps = ref.read(reminderSchedulerProvider).taps.listen(_onReminder);
     pendingWidgetTap.addListener(_takeWidgetTap);
     _files = IncomingFiles.instance.arrived.listen((_) => _takeFiles());
-    // A visitor booked or cancelled on a booking page: take it now.
-    try {
-      _bookings = ref
-          .read(bookingBackendProvider)
-          .changes()
-          .listen((_) => _schedule(), onError: (Object _) {});
-    } on Object {
-      // Not signed in or no network: the hourly pass picks bookings up.
+    // A visitor booked or cancelled on a booking page: take it now. Events
+    // kept on this device only have no booking pages.
+    if (!ref.read(ztLocalVaultOpenProvider)) {
+      try {
+        _bookings = ref
+            .read(bookingBackendProvider)
+            .changes()
+            .listen((_) => _schedule(), onError: (Object _) {});
+      } on Object {
+        // Not signed in or no network: the hourly pass picks bookings up.
+      }
     }
     // Reminders more than 30 days ahead, and the widget's "next", move on
     // as time passes; subscribed calendars are fetched again.
@@ -480,14 +415,19 @@ class _CalendarHomeState extends ConsumerState<CalendarHome> {
     );
     if (!mounted) return;
     await _publishMonthAndAgenda(events, calendars, settings, entries, now);
-    await _shareBusyTimes(events, calendars, now);
-    await _refreshFamilySummaries(now);
-    // Subscribed calendars' meetings keep visitors off those times too.
-    await _syncBookings(
-      [...events, ...ref.read(feedEventsProvider)],
-      calendars,
-      now,
-    );
+    // Shared calendars, family circles and booking pages are the
+    // account's: events kept on this device only skip them.
+    if (!ref.read(ztLocalVaultOpenProvider)) {
+      await _shareBusyTimes(events, calendars, now);
+      await _refreshFamilySummaries(now);
+      // Subscribed calendars' meetings keep visitors off those times too.
+      await _syncBookings(
+        [...events, ...ref.read(feedEventsProvider)],
+        calendars,
+        now,
+      );
+      if (!mounted) return;
+    }
     await _syncPhoneCalendar(events, calendars, settings, now);
   }
 
@@ -632,9 +572,7 @@ class _CalendarHomeState extends ConsumerState<CalendarHome> {
   ) async {
     const bridge = PhoneCalendarBridge();
     if (!bridge.supported) return;
-    final enabled = settings.phoneCalendarIdsFor(
-      ref.read(accountServiceProvider).currentUserId,
-    );
+    final enabled = settings.phoneCalendarIdsFor(ref.read(ztVaultOwnerProvider));
     // Nothing on and nothing copied: skip. Otherwise an empty payload
     // removes what an earlier account or setting put there.
     if (enabled.isEmpty && _lastPhonePayload == '[]') return;

@@ -1039,6 +1039,17 @@ Future<void> showNewCalendarChoices(
   BuildContext context,
   WidgetRef ref, {
   required VoidCallback newCalendar,
+}) async {
+  // Sharing goes through the account: events kept on this device only can
+  // go in a new calendar of their own and nothing else.
+  if (ref.read(ztLocalVaultOpenProvider)) return newCalendar();
+  return _showNewCalendarSheet(context, ref, newCalendar: newCalendar);
+}
+
+Future<void> _showNewCalendarSheet(
+  BuildContext context,
+  WidgetRef ref, {
+  required VoidCallback newCalendar,
 }) => showModalBottomSheet<void>(
   context: context,
   showDragHandle: true,

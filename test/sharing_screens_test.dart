@@ -189,4 +189,32 @@ void main() {
       await tester.pumpAndSettle();
     });
   }
+
+  for (final local in const [false, true]) {
+    testWidgets('"New calendar" offers sharing only with an account (local: $local)', (
+      tester,
+    ) async {
+      usePhoneScreen(tester);
+      await tester.pumpWidget(
+        app(
+          const CalendarsPage(),
+          const [],
+          overrides: [
+            sharedCalendarsProvider.overrideWith((ref) async => const []),
+            ztLocalVaultOpenProvider.overrideWithValue(local),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
+      if (local) {
+        // Kept on this device only: straight to the new calendar.
+        expect(find.text('New shared calendar'), findsNothing);
+        expect(find.byType(TextField), findsWidgets);
+      } else {
+        expect(find.text('New shared calendar'), findsOneWidget);
+      }
+    });
+  }
 }
