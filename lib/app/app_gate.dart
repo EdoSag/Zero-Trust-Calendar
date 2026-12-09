@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:home_widget/home_widget.dart';
@@ -70,7 +71,8 @@ class _AppGateState extends ConsumerState<AppGate> {
     super.initState();
     // Widget taps are caught here, above the unlock screen, and kept until
     // CalendarHome is showing, so a tap made while locked still opens the
-    // new-event editor once unlocked.
+    // new-event editor once unlocked. A browser has no home screen widgets.
+    if (kIsWeb) return;
     _widgetTaps = HomeWidget.widgetClicked.listen(
       (uri) {
         if (uri != null) pendingWidgetTap.value = uri;
