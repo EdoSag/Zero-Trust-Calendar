@@ -452,6 +452,9 @@ class _EventEditorPageState extends ConsumerState<EventEditorPage> {
     );
     final notes = ref.watch(linkedNotesProvider).value ?? const <LinkedNote>[];
     final contacts = ref.watch(linkedContactsProvider).value ?? const <LinkedContact>[];
+    // ZT Contacts and ZT Notes are read through the account: events kept
+    // on this device only have no guests or notes to pick from there.
+    final local = ref.watch(ztLocalVaultOpenProvider);
     final shownEnd = _allDay ? addDays(_end, -1) : _end;
     final isException = widget.event?.isException ?? false;
 
@@ -640,19 +643,20 @@ class _EventEditorPageState extends ConsumerState<EventEditorPage> {
               ),
             ),
             const Divider(),
-            ListTile(
-              leading: const Icon(Icons.people_outline),
-              title: Text(
-                _contactIds.isEmpty ? context.l10n.addGuestsFromZtContacts : context.l10n.guests,
-                style: _contactIds.isEmpty
-                    ? TextStyle(color: theme.colorScheme.onSurfaceVariant)
-                    : null,
+            if (!local)
+              ListTile(
+                leading: const Icon(Icons.people_outline),
+                title: Text(
+                  _contactIds.isEmpty ? context.l10n.addGuestsFromZtContacts : context.l10n.guests,
+                  style: _contactIds.isEmpty
+                      ? TextStyle(color: theme.colorScheme.onSurfaceVariant)
+                      : null,
+                ),
+                onTap: () async {
+                  final picked = await pickContacts(context, selected: _contactIds.toSet());
+                  if (picked != null) _set(() => _contactIds = picked.toList());
+                },
               ),
-              onTap: () async {
-                final picked = await pickContacts(context, selected: _contactIds.toSet());
-                if (picked != null) _set(() => _contactIds = picked.toList());
-              },
-            ),
             for (final email in _guestEmails)
               ListTile(
                 contentPadding: const EdgeInsetsDirectional.only(start: 72, end: 8),
@@ -684,38 +688,40 @@ class _EventEditorPageState extends ConsumerState<EventEditorPage> {
                 ),
               ),
             const Divider(),
-            ListTile(
-              leading: const Icon(Icons.sticky_note_2_outlined),
-              title: Text(
-                _noteIds.isEmpty ? context.l10n.linkANoteFromZt : context.l10n.notes,
-                style: _noteIds.isEmpty
-                    ? TextStyle(color: theme.colorScheme.onSurfaceVariant)
-                    : null,
-              ),
-              onTap: () async {
-                final picked = await pickNote(
-                  context,
-                  ref,
-                  eventTitle: _title.text.trim(),
-                  eventStart: _start,
-                  exclude: _noteIds.toSet(),
-                );
-                if (picked != null) _set(() => _noteIds = [..._noteIds, picked]);
-              },
-            ),
-            for (final id in _noteIds)
+            if (!local) ...[
               ListTile(
-                contentPadding: const EdgeInsetsDirectional.only(start: 72, end: 8),
+                leading: const Icon(Icons.sticky_note_2_outlined),
                 title: Text(
-                  notes.where((n) => n.id == id).firstOrNull?.displayTitle ?? context.l10n.note,
+                  _noteIds.isEmpty ? context.l10n.linkANoteFromZt : context.l10n.notes,
+                  style: _noteIds.isEmpty
+                      ? TextStyle(color: theme.colorScheme.onSurfaceVariant)
+                      : null,
                 ),
-                trailing: IconButton(
-                  tooltip: context.l10n.unlinkNote,
-                  icon: const Icon(Icons.close),
-                  onPressed: () => _set(() => _noteIds = [..._noteIds]..remove(id)),
-                ),
+                onTap: () async {
+                  final picked = await pickNote(
+                    context,
+                    ref,
+                    eventTitle: _title.text.trim(),
+                    eventStart: _start,
+                    exclude: _noteIds.toSet(),
+                  );
+                  if (picked != null) _set(() => _noteIds = [..._noteIds, picked]);
+                },
               ),
-            const Divider(),
+              for (final id in _noteIds)
+                ListTile(
+                  contentPadding: const EdgeInsetsDirectional.only(start: 72, end: 8),
+                  title: Text(
+                    notes.where((n) => n.id == id).firstOrNull?.displayTitle ?? context.l10n.note,
+                  ),
+                  trailing: IconButton(
+                    tooltip: context.l10n.unlinkNote,
+                    icon: const Icon(Icons.close),
+                    onPressed: () => _set(() => _noteIds = [..._noteIds]..remove(id)),
+                  ),
+                ),
+              const Divider(),
+            ],
             // Files are sealed with this account's own key, so events in a
             // shared calendar can't carry them (the others couldn't open
             // them).

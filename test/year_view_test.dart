@@ -225,7 +225,12 @@ void main() {
     final next = DateTime(now.year, now.month + 1);
     await tester.tap(find.byTooltip('Next month'));
     await tester.pumpAndSettle();
-    expect(find.text(formatMonthYear(next)), findsOneWidget);
+    // Looked for in the panel only: when the next month is in another year
+    // (every December) the title above the view shows the year as well.
+    expect(
+      find.descendant(of: find.byType(MiniMonth), matching: find.text(formatMonthYear(next))),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a phone keeps the drawer', (tester) async {
