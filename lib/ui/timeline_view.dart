@@ -620,7 +620,11 @@ class _TimedBlock extends ConsumerWidget {
           onLongPressCancel: onDragEnd,
           child: block,
         ),
-        // Drag the bottom edge to change the end time.
+        // Drag the bottom edge to change the end time. This strip lies over
+        // the block and takes every touch on it, so it also answers the
+        // block's own tap and long press: on a short block it is most of
+        // the block, and a touch it left alone went to the empty slot
+        // behind and started a new event.
         Positioned(
           left: 0,
           right: 0,
@@ -628,6 +632,11 @@ class _TimedBlock extends ConsumerWidget {
           height: 14,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
+            onTap: () => openEntry(context, ref, entry),
+            onLongPressStart: (d) => onDragStart(entry, d.globalPosition, resize: false),
+            onLongPressMoveUpdate: (d) => onDragUpdate(d.globalPosition),
+            onLongPressEnd: (_) => onDragEnd(),
+            onLongPressCancel: onDragEnd,
             onVerticalDragStart: (d) => onDragStart(entry, d.globalPosition, resize: true),
             onVerticalDragUpdate: (d) => onDragUpdate(d.globalPosition),
             onVerticalDragEnd: (_) => onDragEnd(),
