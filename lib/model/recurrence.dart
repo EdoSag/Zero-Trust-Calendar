@@ -202,6 +202,12 @@ class RecurrenceRule {
   /// series' first start [dtStart] (local). [dtStart] itself is always the
   /// first occurrence, as in RFC 5545. [exclude] holds starts to skip
   /// (EXDATE); they still count towards [count].
+  ///
+  /// The work depends on the length of `[from, to)`, not on how long ago
+  /// the series began: a rule without COUNT starts just before [from]
+  /// instead of walking there from [dtStart]. Every view, widget and
+  /// reminder pass asks this for every repeating event, on the UI thread,
+  /// so a daily event from ten years back must not cost ten years of steps.
   List<DateTime> between(
     DateTime dtStart,
     DateTime from,
@@ -210,7 +216,7 @@ class RecurrenceRule {
     int limit = 2000,
   }) {
     final out = <DateTime>[];
-    for (final t in _iterate(dtStart)) {
+    for (final t in _iterate(dtStart, firstPeriod: _periodBefore(dtStart, from))) {
       if (!t.isBefore(to)) break;
       if (!t.isBefore(from) && !exclude.contains(t)) {
         out.add(t);
@@ -224,13 +230,18 @@ class RecurrenceRule {
   /// Infinite for a rule with neither: take what you need.
   Iterable<DateTime> occurrences(DateTime dtStart) => _iterate(dtStart);
 
-  Iterable<DateTime> _iterate(DateTime dtStart) sync* {
+  /// From [firstPeriod] on. Anything but 0 leaves out [dtStart] and the
+  /// periods before, so only [between] passes it, and never with COUNT
+  /// (which has to count from the start).
+  Iterable<DateTime> _iterate(DateTime dtStart, {int firstPeriod = 0}) sync* {
     var produced = 0;
-    yield dtStart;
-    produced++;
-    if (count != null && produced >= count!) return;
+    if (firstPeriod == 0) {
+      yield dtStart;
+      produced++;
+      if (count != null && produced >= count!) return;
+    }
     var emptyPeriods = 0;
-    for (var period = 0; period < 100000; period++) {
+    for (var period = firstPeriod; period < 100000; period++) {
       final candidates = _candidates(dtStart, period);
       if (candidates.isEmpty) {
         // A rule that can never match (BYMONTHDAY=31 with BYMONTH=2).
@@ -246,6 +257,38 @@ class RecurrenceRule {
         if (count != null && produced >= count!) return;
       }
     }
+  }
+
+  /// A period to start [_iterate] at when only occurrences from [from] on
+  /// are wanted: every period before it lies wholly before [from]. 0 (the
+  /// start) for a rule with COUNT, and when [from] is within two periods of
+  /// [start].
+  ///
+  /// Periods are the days, weeks, months or years [_candidates] steps
+  /// through; they follow one another, so skipping whole ones loses nothing.
+  /// The answer is one period earlier than needed, to stay clear of the
+  /// edges (a week that begins before [from] and ends after it).
+  int _periodBefore(DateTime start, DateTime from) {
+    if (count != null) return 0;
+    // Whole calendar days between two dates, whatever daylight saving did.
+    int days(DateTime a, DateTime b) => DateTime.utc(b.year, b.month, b.day)
+        .difference(DateTime.utc(a.year, a.month, a.day))
+        .inDays;
+    final int periods;
+    switch (frequency) {
+      case Frequency.daily:
+        periods = days(start, from) ~/ interval;
+      case Frequency.weekly:
+        final offset = (start.weekday - weekStart + 7) % 7;
+        periods = (days(start, from) + offset) ~/ (7 * interval);
+      case Frequency.monthly:
+        periods =
+            ((from.year - start.year) * 12 + from.month - start.month) ~/
+            interval;
+      case Frequency.yearly:
+        periods = (from.year - start.year) ~/ interval;
+    }
+    return periods < 2 ? 0 : (periods - 1).clamp(0, 99999);
   }
 
   /// The occurrences in the [period]th period after the one holding
