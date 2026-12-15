@@ -7,6 +7,7 @@ import 'package:zerotrust_calendar/planner/planner_model.dart';
 import 'package:zerotrust_calendar/data/event_done.dart';
 import 'package:zerotrust_calendar/ui/calendars_page.dart';
 import 'package:zerotrust_calendar/ui/event_details_page.dart';
+import 'package:zerotrust_calendar/ui/event_editor_page.dart';
 import 'package:zerotrust_calendar/ui/month_view.dart';
 import 'package:zerotrust_calendar/ui/navigation.dart';
 import 'package:zerotrust_calendar/ui/planner_block_sheet.dart';
@@ -553,6 +554,75 @@ void main() {
     await tester.pumpAndSettle();
     expect(account.blocks.single.start, before.start);
     expect(PlanMark.of(account.blocks.single)!.locked, isFalse);
+  });
+
+  /// The strip along the bottom of a block that is dragged to change its
+  /// end time. It lies over the block, and on a half hour block it is more
+  /// than half of it.
+  final endStrip = find.byWidgetPredicate(
+    (w) => w is Semantics && w.properties.label == 'Drag to change the end time',
+  );
+
+  /// The day view on the day of one block of "Write report", an hour long.
+  Future<FakeAccount> dayWithOneBlock(WidgetTester tester) async {
+    usePhoneScreen(tester);
+    final account = FakeAccount(
+      settings: on,
+      tasks: [task('a', 'Write report', auto: true, minutes: 60)],
+      events: [block('a:1', 'a', 'Write report', 12, days: 1)],
+    )..calendars = [
+      ZtCalendarInfo.personal,
+      const ZtCalendarInfo(id: plannerCalendarId, name: 'Planned', color: plannerColor),
+    ];
+    await tester.pumpWidget(account.app(const HomePage()));
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(tester.element(find.byType(HomePage)));
+    container.read(focusedDayProvider.notifier).set(account.blocks.single.start);
+    await container
+        .read(calendarSettingsProvider.notifier)
+        .update((s) => s.copyWith(view: CalendarView.day));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Write report'));
+    await tester.pumpAndSettle();
+    return account;
+  }
+
+  testWidgets('a tap on the bottom of a block opens the block, not a new event', (
+    tester,
+  ) async {
+    await dayWithOneBlock(tester);
+    expect(endStrip, findsOneWidget);
+    // The strip is inside the block, under its title.
+    final strip = tester.getRect(endStrip);
+    expect(strip.height, 14);
+    expect(strip.top, greaterThan(tester.getTopLeft(find.text('Write report')).dy));
+
+    await tester.tapAt(strip.center);
+    await tester.pumpAndSettle();
+    expect(find.byType(EventEditorPage), findsNothing);
+    expect(find.text('The Planner moves this block when your calendar changes.'), findsOneWidget);
+  });
+
+  testWidgets('a long press on the bottom of a block moves it, and starts no new event', (
+    tester,
+  ) async {
+    final account = await dayWithOneBlock(tester);
+    final before = account.blocks.single;
+
+    final gesture = await tester.startGesture(tester.getCenter(endStrip));
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(find.byType(EventEditorPage), findsNothing);
+    await gesture.moveBy(const Offset(0, 40));
+    await tester.pump();
+    await gesture.moveBy(const Offset(0, 40));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(EventEditorPage), findsNothing);
+    final after = account.blocks.single;
+    expect(after.start.isAfter(before.start), isTrue, reason: 'the block did not move');
+    expect(after.duration, before.duration);
   });
 
   testWidgets('tasks that do not fit show in a banner on the calendar, with fixes', (
