@@ -10,7 +10,7 @@ import 'package:zerotrust_calendar/l10n/l10n.dart';
 import 'package:zerotrust_calendar/data/entries.dart';
 import 'package:zerotrust_calendar/model/calendar_event.dart';
 import 'package:zerotrust_calendar/model/linked_items.dart';
-import 'package:zerotrust_calendar/model/recurrence.dart';
+import 'package:zt_recurrence/zt_recurrence.dart';
 import 'package:zerotrust_calendar/util/format.dart';
 
 void main() {

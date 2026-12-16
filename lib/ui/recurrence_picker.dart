@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:zt_recurrence/zt_recurrence.dart';
 
-import '../model/recurrence.dart';
 import '../util/format.dart';
 import 'package:zerotrust_calendar/l10n/l10n.dart';
 

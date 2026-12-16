@@ -1,7 +1,7 @@
 import 'package:uuid/uuid.dart';
+import 'package:zt_recurrence/zt_recurrence.dart';
 
 import '../model/calendar_event.dart';
-import '../model/recurrence.dart';
 
 /// Which occurrences of a repeating event a change applies to.
 enum SeriesScope { thisEvent, thisAndFollowing, allEvents }

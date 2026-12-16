@@ -13,7 +13,6 @@ import 'package:zerotrust_calendar/l10n/generated/app_l10n_he.dart';
 import 'package:zerotrust_calendar/l10n/l10n.dart';
 import 'package:zerotrust_calendar/model/calendar_event.dart';
 import 'package:zerotrust_calendar/model/linked_items.dart';
-import 'package:zerotrust_calendar/model/recurrence.dart';
 import 'package:zerotrust_calendar/planner/planner_controller.dart';
 import 'package:zerotrust_calendar/planner/planner_model.dart';
 import 'package:zerotrust_calendar/reminders/reminders.dart';
@@ -23,6 +22,7 @@ import 'package:zerotrust_calendar/util/quick_add.dart';
 import 'package:zerotrust_calendar/util/quick_add_assist.dart';
 import 'package:zt_assist/testing.dart';
 import 'package:zt_assist/zt_assist.dart';
+import 'package:zt_recurrence/zt_recurrence.dart';
 
 /// Keeps what the sheet saves.
 class MemoryRepository extends CalendarRepository {
@@ -131,7 +131,7 @@ void main() {
       const text = 'Workshop tomorrow at half past four for 2 hours';
       final own = parseQuickAdd(text, now: now);
       expect(own.hasTime, isFalse);
-      expect(own.lengthMinutes, 120);
+      expect(own.minutes, 120);
 
       final q = merged(
         text,

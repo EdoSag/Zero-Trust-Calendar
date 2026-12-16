@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
+import 'package:zt_recurrence/zt_recurrence.dart';
 
 import '../util/time_zones.dart';
-import 'recurrence.dart';
 
 /// One event, or one repeating series of events.
 ///

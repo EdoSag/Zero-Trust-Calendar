@@ -107,48 +107,6 @@ final allEventsProvider = Provider<AsyncValue<List<CalendarEvent>>>((ref) {
   return own.whenData((list) => [...list, ...shared, ...feeds]);
 });
 
-/// A public holiday calendar to subscribe to. These are the public Google
-/// Calendar holiday feeds: downloaded like any web file, no Google account
-/// involved.
-@immutable
-class HolidayCalendar {
-  const HolidayCalendar(this.name, this.feedId);
-  final String name;
-  final String feedId;
-
-  String get url =>
-      'https://calendar.google.com/calendar/ical/'
-      '${Uri.encodeComponent('$feedId#holiday@group.v.calendar.google.com')}'
-      '/public/basic.ics';
-}
-
-const holidayCalendars = [
-  HolidayCalendar('Israel (Jewish holidays)', 'en.jewish'),
-  HolidayCalendar('Israel (Jewish holidays, Hebrew)', 'iw.jewish'),
-  HolidayCalendar('United States', 'en.usa'),
-  HolidayCalendar('United Kingdom', 'en.uk'),
-  HolidayCalendar('Canada', 'en.canadian'),
-  HolidayCalendar('Australia', 'en.australian'),
-  HolidayCalendar('Ireland', 'en.irish'),
-  HolidayCalendar('Germany', 'en.german'),
-  HolidayCalendar('France', 'en.french'),
-  HolidayCalendar('Italy', 'en.italian'),
-  HolidayCalendar('Spain', 'en.spain'),
-  HolidayCalendar('Netherlands', 'en.dutch'),
-  HolidayCalendar('Portugal', 'en.portuguese'),
-  HolidayCalendar('Poland', 'en.polish'),
-  HolidayCalendar('Sweden', 'en.swedish'),
-  HolidayCalendar('Russia', 'en.russian'),
-  HolidayCalendar('India', 'en.indian'),
-  HolidayCalendar('Japan', 'en.japanese'),
-  HolidayCalendar('China', 'en.china'),
-  HolidayCalendar('Brazil', 'en.brazilian'),
-  HolidayCalendar('Mexico', 'en.mexican'),
-  HolidayCalendar('South Africa', 'en.sa'),
-  HolidayCalendar('Christian holidays', 'en.christian'),
-  HolidayCalendar('Islamic holidays', 'en.islamic'),
-];
-
 /// The name a new subscription gets: what the person typed, else the
 /// calendar's own name inside the file (X-WR-CALNAME, which Google,
 /// Outlook and iCloud all set), else something from the link.

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:zt_recurrence/zt_recurrence.dart' show HolidayFeed;
 
 import '../data/calendar_store.dart';
 import '../data/subscriptions.dart';
@@ -166,7 +167,7 @@ class HolidaysPage extends ConsumerWidget {
             onTap: () => showFeedLinkHelp(context),
           ),
           for (final c in calendars)
-            if (c.isSubscription && !holidayCalendars.any((h) => h.url == c.url))
+            if (c.isSubscription && !HolidayFeed.all.any((h) => h.url == c.url))
               _SubscriptionTile(calendar: c, feed: feeds[c.id]),
           const Divider(),
           Padding(
@@ -175,7 +176,7 @@ class HolidaysPage extends ConsumerWidget {
               context.l10n.publicHolidaysComeFromGoogles,
             ),
           ),
-          for (final h in holidayCalendars)
+          for (final h in HolidayFeed.all)
             if (subscribed[h.url] case final c?)
               _SubscriptionTile(calendar: c, feed: feeds[c.id])
             else

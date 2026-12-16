@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zerotrust_calendar/model/recurrence.dart';
+import 'package:zt_recurrence/zt_recurrence.dart';
 import 'package:zerotrust_calendar/util/quick_add.dart';
 
 void main() {
