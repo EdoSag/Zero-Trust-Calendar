@@ -6,6 +6,7 @@ import 'package:zerotrust_calendar/model/linked_items.dart';
 import 'package:zerotrust_calendar/reminders/reminders.dart';
 import 'package:zerotrust_calendar/util/day_layout.dart';
 import 'package:zerotrust_calendar/widget/up_next_widget.dart';
+import 'package:zt_suite_items/zt_suite_items.dart' show SuiteContact;
 
 CalendarEvent ev(
   String id,
@@ -170,8 +171,8 @@ void main() {
     expect(LinkedNote.fromItem('1', {'title': 'Agenda', 'body': ''}, now)?.displayTitle, 'Agenda');
     expect(LinkedNote.fromItem('2', {'kind': 'notebook', 'name': 'x'}, now), isNull);
     expect(LinkedNote.fromItem('3', {'title': 'x', 'trashedAt': '2026-01-01'}, now), isNull);
-    expect(LinkedContact.parseBirthday('--04-12'), (4, 12, null));
-    expect(LinkedContact.parseBirthday('1604-04-12'), (4, 12, null));
+    expect(SuiteContact.parseBirthday('--04-12'), (4, 12, null));
+    expect(SuiteContact.parseBirthday('1604-04-12'), (4, 12, null));
   });
 
   test('reminders for repeating and all-day events', () {

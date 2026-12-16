@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:zt_suite_items/zt_suite_items.dart' show SuiteNote;
 
 import '../data/family_circles.dart';
 import '../data/linked_apps.dart';
@@ -273,7 +274,7 @@ class _NotePickerPageState extends ConsumerState<_NotePickerPage> {
       final mirror = await ref.read(linkedMirrorProvider(LinkedApp.notes).future);
       final title = widget.eventTitle.isEmpty ? currentL10n.eventNotes : widget.eventTitle;
       final id = await mirror.create(
-        LinkedNote.newNoteJson(
+        SuiteNote.newJson(
           title: title,
           body: formatLongDay(widget.eventStart),
           now: DateTime.now(),
