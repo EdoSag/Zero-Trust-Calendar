@@ -3,7 +3,6 @@ import 'package:intl/intl.dart';
 import 'package:zt_recurrence/zt_recurrence.dart';
 
 import '../model/calendar_event.dart';
-
 import '../l10n/l10n.dart';
 
 DateTime dayOf(DateTime t) => DateTime(t.year, t.month, t.day);

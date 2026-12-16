@@ -13,7 +13,6 @@ import '../data/event_actions.dart';
 import '../data/linked_apps.dart';
 import '../model/calendar_event.dart';
 import '../model/linked_items.dart';
-
 import '../reminders/reminders.dart';
 import '../util/format.dart';
 import '../util/time_zones.dart';

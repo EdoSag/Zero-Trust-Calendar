@@ -3,7 +3,6 @@ import 'package:uuid/uuid.dart';
 import 'package:zt_recurrence/zt_recurrence.dart';
 
 import '../model/calendar_event.dart';
-
 import '../util/time_zones.dart';
 
 /// One calendar read from an .ics file (Google Calendar's export, Apple,
