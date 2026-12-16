@@ -5249,6 +5249,30 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'ZT Assist could not answer. Try again.'**
   String get assistFailed;
+
+  /// No description provided for @settingsScheduling.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduling'**
+  String get settingsScheduling;
+
+  /// No description provided for @settingsNewEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'New events'**
+  String get settingsNewEvents;
+
+  /// No description provided for @settingsNotifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get settingsNotifications;
+
+  /// No description provided for @settingsConnectedApps.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected apps'**
+  String get settingsConnectedApps;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 
 import '../app/calendar_settings.dart';
@@ -47,6 +46,14 @@ class CalendarSettingsPage extends ConsumerWidget {
     // kept on this device only have neither.
     final local = ref.watch(ztLocalVaultOpenProvider);
 
+    final l = context.l10n;
+    ListTile open(IconData icon, String title, String subtitle, Widget page) => ListTile(
+      leading: Icon(icon),
+      title: Text(title),
+      subtitle: Text(subtitle),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page)),
+    );
+
     return ZtSettingsPage(
       showSyncStatus: true,
       onSignedOut: () async {
@@ -58,244 +65,338 @@ class CalendarSettingsPage extends ConsumerWidget {
       privacyPolicyUrl: Uri.parse('https://zerotrust.bz/privacy/'),
       termsUrl: Uri.parse('https://zerotrust.bz/terms/'),
       supportUrl: Uri.parse('https://zerotrust.bz/support/'),
-      onOpenUrl: (Uri url) => launchUrl(url, mode: LaunchMode.externalApplication),
-      appSection: <Widget>[
-        ListTile(
-          leading: const Icon(Icons.edit_calendar_outlined),
-          title: Text(context.l10n.calendars),
-          subtitle: Text(context.l10n.addRenameRecolourOrHide),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const CalendarsPage()),
-          ),
-        ),
-        if (!local) ...[
-          ListTile(
-            leading: const Icon(Icons.event_available_outlined),
-            title: Text(context.l10n.bookingPages),
-            subtitle: Text(context.l10n.bookingPagesHint),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const BookingPagesPage()),
-            ),
-          ),
-          ListTile(
-            leading: const Icon(Icons.how_to_vote_outlined),
-            title: Text(context.l10n.meetingPolls),
-            subtitle: Text(context.l10n.meetingPollsHint),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const MeetingPollsPage()),
-            ),
-          ),
-        ],
-        const WorkingHoursTile(),
-        ListTile(
-          leading: const Icon(Icons.public),
-          title: Text(context.l10n.holidaysAndSubscribedCalendars),
-          subtitle: Text(context.l10n.publicHolidaysSchoolOrTeam),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const HolidaysPage()),
-          ),
-        ),
-        ListTile(
-          leading: const Icon(Icons.star_border),
-          title: Text(context.l10n.jewishCalendar),
-          subtitle: Text(context.l10n.jewishCalendarHint),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const JewishCalendarPage()),
-          ),
-        ),
-        ListTile(
-          leading: const Icon(Icons.computer),
-          title: Text(context.l10n.desktopApps),
-          subtitle: Text(
-            ref.watch(desktopBridgeProvider).enabled
-                ? context.l10n.desktopAppsSubtitleOn
-                : context.l10n.desktopAppsSubtitleOff,
-          ),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const DesktopBridgePage()),
-          ),
-        ),
-        ListTile(
-          leading: const Icon(Icons.phone_android),
-          title: Text(context.l10n.showOnThisPhoneX),
-          subtitle: Text(
-            s.phoneCalendarIdsFor(ref.read(ztVaultOwnerProvider)).isEmpty
-                ? context.l10n.offForYourWatchCar
-                : context.l10n.onForSomeCalendarsCopied,
-          ),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const PhoneCalendarPage()),
-          ),
-        ),
-        ListTile(
-          leading: const Icon(Icons.first_page),
-          title: Text(context.l10n.startOfTheWeek),
-          subtitle: Text(
-            weekStart == null
-                ? context.l10n.likeYourRegionDay(DateFormat.EEEE().format(DateTime(2024, 1, localeWeekStart(context))))
-                : DateFormat.EEEE().format(DateTime(2024, 1, weekStart)),
-          ),
-          onTap: () async {
-            final picked = await showDialog<int>(
-              context: context,
-              builder: (d) => SimpleDialog(
-                title: Text(context.l10n.startOfTheWeek),
-                children: [
-                  for (final v in [0, DateTime.saturday, DateTime.sunday, DateTime.monday])
-                    SimpleDialogOption(
-                      onPressed: () => Navigator.of(d).pop(v),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        child: Text(
-                          v == 0 ? context.l10n.likeYourRegion : DateFormat.EEEE().format(DateTime(2024, 1, v)),
-                        ),
-                      ),
-                    ),
-                ],
+      groups: [
+        ZtSettingsGroup(
+          id: 'calendars',
+          icon: Icons.edit_calendar_outlined,
+          title: l.calendars,
+          rows: [
+            ZtSettingsRow.tile(
+              open(
+                Icons.edit_calendar_outlined,
+                l.calendars,
+                l.addRenameRecolourOrHide,
+                const CalendarsPage(),
               ),
-            );
-            if (picked != null) {
-              await ctrl.update((x) => x.copyWith(weekStart: picked == 0 ? null : picked));
-            }
-          },
+            ),
+            ZtSettingsRow.tile(
+              open(
+                Icons.public,
+                l.holidaysAndSubscribedCalendars,
+                l.publicHolidaysSchoolOrTeam,
+                const HolidaysPage(),
+              ),
+            ),
+            ZtSettingsRow.tile(
+              open(
+                Icons.star_border,
+                l.jewishCalendar,
+                l.jewishCalendarHint,
+                const JewishCalendarPage(),
+              ),
+            ),
+          ],
         ),
-        SwitchListTile(
-          secondary: const Icon(Icons.tag),
-          title: Text(context.l10n.showWeekNumbers),
-          subtitle: Text(context.l10n.showWeekNumbersHint),
-          value: s.showWeekNumbers,
-          onChanged: (v) => ctrl.update((x) => x.copyWith(showWeekNumbers: v)),
+        ZtSettingsGroup(
+          id: 'scheduling',
+          icon: Icons.event_available_outlined,
+          title: l.settingsScheduling,
+          rows: [
+            if (!local) ...[
+              ZtSettingsRow.tile(
+                open(
+                  Icons.event_available_outlined,
+                  l.bookingPages,
+                  l.bookingPagesHint,
+                  const BookingPagesPage(),
+                ),
+              ),
+              ZtSettingsRow.tile(
+                open(
+                  Icons.how_to_vote_outlined,
+                  l.meetingPolls,
+                  l.meetingPollsHint,
+                  const MeetingPollsPage(),
+                ),
+              ),
+            ],
+            ZtSettingsRow(
+              title: l.workingHours,
+              subtitle: l.workingHoursHint,
+              child: const WorkingHoursTile(),
+            ),
+          ],
         ),
-        SwitchListTile(
-          secondary: const Icon(Icons.weekend_outlined),
-          title: Text(context.l10n.hideWeekends),
-          subtitle: Text(context.l10n.hideWeekendsHint(_weekendLabel(context))),
-          value: s.hideWeekends,
-          onChanged: (v) => ctrl.update((x) => x.copyWith(hideWeekends: v)),
+        ZtSettingsGroup(
+          id: 'views',
+          icon: Icons.calendar_view_week_outlined,
+          title: l.views,
+          rows: [
+            ZtSettingsRow.tile(
+              ListTile(
+                leading: const Icon(Icons.first_page),
+                title: Text(l.startOfTheWeek),
+                subtitle: Text(
+                  weekStart == null
+                      ? l.likeYourRegionDay(
+                          DateFormat.EEEE().format(
+                            DateTime(2024, 1, localeWeekStart(context)),
+                          ),
+                        )
+                      : DateFormat.EEEE().format(DateTime(2024, 1, weekStart)),
+                ),
+                onTap: () async {
+                  final picked = await showDialog<int>(
+                    context: context,
+                    builder: (d) => SimpleDialog(
+                      title: Text(l.startOfTheWeek),
+                      children: [
+                        for (final v in [
+                          0,
+                          DateTime.saturday,
+                          DateTime.sunday,
+                          DateTime.monday,
+                        ])
+                          SimpleDialogOption(
+                            onPressed: () => Navigator.of(d).pop(v),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              child: Text(
+                                v == 0
+                                    ? l.likeYourRegion
+                                    : DateFormat.EEEE().format(
+                                        DateTime(2024, 1, v),
+                                      ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  );
+                  if (picked != null) {
+                    await ctrl.update(
+                      (x) => x.copyWith(weekStart: picked == 0 ? null : picked),
+                    );
+                  }
+                },
+              ),
+            ),
+            ZtSettingsRow.tile(
+              SwitchListTile(
+                secondary: const Icon(Icons.tag),
+                title: Text(l.showWeekNumbers),
+                subtitle: Text(l.showWeekNumbersHint),
+                value: s.showWeekNumbers,
+                onChanged: (v) =>
+                    ctrl.update((x) => x.copyWith(showWeekNumbers: v)),
+              ),
+            ),
+            ZtSettingsRow.tile(
+              SwitchListTile(
+                secondary: const Icon(Icons.weekend_outlined),
+                title: Text(l.hideWeekends),
+                subtitle: Text(l.hideWeekendsHint(_weekendLabel(context))),
+                value: s.hideWeekends,
+                onChanged: (v) =>
+                    ctrl.update((x) => x.copyWith(hideWeekends: v)),
+              ),
+            ),
+          ],
         ),
-        ListTile(
-          leading: const Icon(Icons.timelapse),
-          title: Text(context.l10n.defaultEventLength),
-          subtitle: Text(_minutesLabel(s.defaultDuration)),
-          onTap: () async {
-            final picked = await _pickFrom(
-              context,
-              context.l10n.defaultEventLength,
-              const [15, 30, 45, 60, 90, 120],
-              _minutesLabel,
-            );
-            if (picked != null) await ctrl.update((x) => x.copyWith(defaultDuration: picked));
-          },
+        ZtSettingsGroup(
+          id: 'new_events',
+          icon: Icons.timelapse,
+          title: l.settingsNewEvents,
+          rows: [
+            ZtSettingsRow.tile(
+              ListTile(
+                leading: const Icon(Icons.timelapse),
+                title: Text(l.defaultEventLength),
+                subtitle: Text(_minutesLabel(s.defaultDuration)),
+                onTap: () async {
+                  final picked = await _pickFrom(
+                    context,
+                    l.defaultEventLength,
+                    const [15, 30, 45, 60, 90, 120],
+                    _minutesLabel,
+                  );
+                  if (picked != null) {
+                    await ctrl.update((x) => x.copyWith(defaultDuration: picked));
+                  }
+                },
+              ),
+            ),
+            ZtSettingsRow.tile(
+              ListTile(
+                leading: const Icon(Icons.notifications_outlined),
+                title: Text(l.defaultReminder),
+                subtitle: Text(
+                  s.defaultReminder == null
+                      ? l.none
+                      : reminderLabel(s.defaultReminder!),
+                ),
+                onTap: () async {
+                  final picked = await _pickFrom(
+                    context,
+                    l.defaultReminder,
+                    const [-1, 0, 5, 10, 15, 30, 60, 24 * 60],
+                    (m) => m < 0 ? l.none : reminderLabel(m),
+                  );
+                  if (picked != null) {
+                    await ctrl.update(
+                      (x) => x.copyWith(
+                        defaultReminder: picked < 0 ? null : picked,
+                      ),
+                    );
+                  }
+                },
+              ),
+            ),
+            ZtSettingsRow.tile(
+              ListTile(
+                leading: const Icon(Icons.notifications_none),
+                title: Text(l.defaultAllDayReminder),
+                subtitle: Text(
+                  s.defaultAllDayReminder == null
+                      ? l.none
+                      : reminderLabel(s.defaultAllDayReminder!, allDay: true),
+                ),
+                onTap: () async {
+                  final picked = await _pickFrom(
+                    context,
+                    l.defaultAllDayReminder,
+                    const [-1, 0, 24 * 60, 2 * 24 * 60, 7 * 24 * 60],
+                    (m) => m < 0 ? l.none : reminderLabel(m, allDay: true),
+                  );
+                  if (picked != null) {
+                    await ctrl.update(
+                      (x) => x.copyWith(
+                        defaultAllDayReminder: picked < 0 ? null : picked,
+                      ),
+                    );
+                  }
+                },
+              ),
+            ),
+          ],
         ),
-        ListTile(
-          leading: const Icon(Icons.notifications_outlined),
-          title: Text(context.l10n.defaultReminder),
-          subtitle: Text(s.defaultReminder == null ? context.l10n.none : reminderLabel(s.defaultReminder!)),
-          onTap: () async {
-            final picked = await _pickFrom(
-              context,
-              context.l10n.defaultReminder,
-              const [-1, 0, 5, 10, 15, 30, 60, 24 * 60],
-              (m) => m < 0 ? context.l10n.none : reminderLabel(m),
-            );
-            if (picked != null) {
-              await ctrl.update((x) => x.copyWith(defaultReminder: picked < 0 ? null : picked));
-            }
-          },
+        ZtSettingsGroup(
+          id: 'notifications',
+          icon: Icons.notifications_outlined,
+          title: l.settingsNotifications,
+          rows: [
+            ZtSettingsRow.tile(
+              SwitchListTile(
+                secondary: const Icon(Icons.title),
+                title: Text(l.eventTitlesInReminders),
+                subtitle: Text(l.offRemindersOnlySayEvent),
+                value: s.notificationTitles,
+                onChanged: (v) =>
+                    ctrl.update((x) => x.copyWith(notificationTitles: v)),
+              ),
+            ),
+            ZtSettingsRow.tile(
+              SwitchListTile(
+                secondary: const Icon(Icons.widgets_outlined),
+                title: Text(l.showDetailsOnTheHome),
+                subtitle: Text(l.offTheUpNextWidget),
+                value: s.widgetTitles,
+                onChanged: (v) =>
+                    ctrl.update((x) => x.copyWith(widgetTitles: v)),
+              ),
+            ),
+          ],
         ),
-        ListTile(
-          leading: const Icon(Icons.notifications_none),
-          title: Text(context.l10n.defaultAllDayReminder),
-          subtitle: Text(
-            s.defaultAllDayReminder == null
-                ? context.l10n.none
-                : reminderLabel(s.defaultAllDayReminder!, allDay: true),
-          ),
-          onTap: () async {
-            final picked = await _pickFrom(
-              context,
-              context.l10n.defaultAllDayReminder,
-              const [-1, 0, 24 * 60, 2 * 24 * 60, 7 * 24 * 60],
-              (m) => m < 0 ? context.l10n.none : reminderLabel(m, allDay: true),
-            );
-            if (picked != null) {
-              await ctrl.update(
-                (x) => x.copyWith(defaultAllDayReminder: picked < 0 ? null : picked),
-              );
-            }
-          },
-        ),
-        SwitchListTile(
-          secondary: const Icon(Icons.title),
-          title: Text(context.l10n.eventTitlesInReminders),
-          subtitle: Text(
-            context.l10n.offRemindersOnlySayEvent,
-          ),
-          value: s.notificationTitles,
-          onChanged: (v) => ctrl.update((x) => x.copyWith(notificationTitles: v)),
-        ),
-        SwitchListTile(
-          secondary: const Icon(Icons.widgets_outlined),
-          title: Text(context.l10n.showDetailsOnTheHome),
-          subtitle: Text(
-            context.l10n.offTheUpNextWidget,
-          ),
-          value: s.widgetTitles,
-          onChanged: (v) => ctrl.update((x) => x.copyWith(widgetTitles: v)),
-        ),
-        SwitchListTile(
-          secondary: const Icon(Icons.task_alt),
-          title: Text(context.l10n.showTasksFromZtTasks),
-          subtitle: Text(context.l10n.tasksWithADueDate),
-          value: s.showTasks,
-          onChanged: (v) => ctrl.update((x) => x.copyWith(showTasks: v)),
-        ),
-        if (s.showTasks)
-          SwitchListTile(
-            secondary: const Icon(Icons.done_all),
-            title: Text(context.l10n.showCompletedTasks),
-            value: s.showCompletedTasks,
-            onChanged: (v) => ctrl.update((x) => x.copyWith(showCompletedTasks: v)),
-          ),
-        SwitchListTile(
-          secondary: const Icon(Icons.cake_outlined),
-          title: Text(context.l10n.showBirthdaysFromZtContacts),
-          value: s.showBirthdays,
-          onChanged: (v) => ctrl.update((x) => x.copyWith(showBirthdays: v)),
-        ),
-        ListTile(
-          leading: const Icon(Icons.sync),
-          title: Text(context.l10n.refreshNotesTasksAndContacts),
-          subtitle: Text(
-            context.l10n.calendarKeepsItsOwnEncrypted,
-          ),
-          onTap: () async {
-            for (final app in LinkedApp.values) {
-              final mirror = ref.read(linkedMirrorProvider(app)).value;
-              await mirror?.refresh();
-            }
-            if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(context.l10n.upToDate)),
-              );
-            }
-          },
+        ZtSettingsGroup(
+          id: 'connected_apps',
+          icon: Icons.apps_outlined,
+          title: l.settingsConnectedApps,
+          rows: [
+            ZtSettingsRow.tile(
+              SwitchListTile(
+                secondary: const Icon(Icons.task_alt),
+                title: Text(l.showTasksFromZtTasks),
+                subtitle: Text(l.tasksWithADueDate),
+                value: s.showTasks,
+                onChanged: (v) => ctrl.update((x) => x.copyWith(showTasks: v)),
+              ),
+            ),
+            if (s.showTasks)
+              ZtSettingsRow.tile(
+                SwitchListTile(
+                  secondary: const Icon(Icons.done_all),
+                  title: Text(l.showCompletedTasks),
+                  value: s.showCompletedTasks,
+                  onChanged: (v) =>
+                      ctrl.update((x) => x.copyWith(showCompletedTasks: v)),
+                ),
+              ),
+            ZtSettingsRow.tile(
+              SwitchListTile(
+                secondary: const Icon(Icons.cake_outlined),
+                title: Text(l.showBirthdaysFromZtContacts),
+                value: s.showBirthdays,
+                onChanged: (v) =>
+                    ctrl.update((x) => x.copyWith(showBirthdays: v)),
+              ),
+            ),
+            ZtSettingsRow.tile(
+              ListTile(
+                leading: const Icon(Icons.sync),
+                title: Text(l.refreshNotesTasksAndContacts),
+                subtitle: Text(l.calendarKeepsItsOwnEncrypted),
+                onTap: () async {
+                  for (final app in LinkedApp.values) {
+                    final mirror = ref.read(linkedMirrorProvider(app)).value;
+                    await mirror?.refresh();
+                  }
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(context.l10n.upToDate)),
+                    );
+                  }
+                },
+              ),
+            ),
+            ZtSettingsRow.tile(
+              open(
+                Icons.computer,
+                l.desktopApps,
+                ref.watch(desktopBridgeProvider).enabled
+                    ? l.desktopAppsSubtitleOn
+                    : l.desktopAppsSubtitleOff,
+                const DesktopBridgePage(),
+              ),
+            ),
+            ZtSettingsRow.tile(
+              open(
+                Icons.phone_android,
+                l.showOnThisPhoneX,
+                s.phoneCalendarIdsFor(ref.read(ztVaultOwnerProvider)).isEmpty
+                    ? l.offForYourWatchCar
+                    : l.onForSomeCalendarsCopied,
+                const PhoneCalendarPage(),
+              ),
+            ),
+          ],
         ),
       ],
-      backupSection: <Widget>[
-        ListTile(
-          leading: const Icon(Icons.file_download_outlined),
-          title: Text(context.l10n.importFromGoogleCalendarOr),
-          subtitle: Text(
-            context.l10n.anIcsFileOrThe,
+      backupRows: [
+        ZtSettingsRow.tile(
+          ListTile(
+            leading: const Icon(Icons.file_download_outlined),
+            title: Text(l.importFromGoogleCalendarOr),
+            subtitle: Text(l.anIcsFileOrThe),
+            onTap: () => importCalendarFile(context, ref),
           ),
-          onTap: () => importCalendarFile(context, ref),
         ),
-        ListTile(
-          leading: const Icon(Icons.file_upload_outlined),
-          title: Text(context.l10n.exportAllEventsIcs),
-          subtitle: Text(context.l10n.unencryptedFileForOtherCalendar),
-          onTap: () => _export(context, ref),
+        ZtSettingsRow.tile(
+          ListTile(
+            leading: const Icon(Icons.file_upload_outlined),
+            title: Text(l.exportAllEventsIcs),
+            subtitle: Text(l.unencryptedFileForOtherCalendar),
+            onTap: () => _export(context, ref),
+          ),
         ),
       ],
     );

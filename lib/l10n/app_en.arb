@@ -2123,5 +2123,9 @@
   "assistLoadFailed": "ZT Assist could not load its model. The phone may be short of free memory: close other apps and try again.",
   "assistNeedsUpdate": "ZT Assist needs an update before it can do this.",
   "assistStopped": "ZT Assist stopped in the middle. Try again.",
-  "assistFailed": "ZT Assist could not answer. Try again."
+  "assistFailed": "ZT Assist could not answer. Try again.",
+  "settingsScheduling": "Scheduling",
+  "settingsNewEvents": "New events",
+  "settingsNotifications": "Notifications",
+  "settingsConnectedApps": "Connected apps"
 }
