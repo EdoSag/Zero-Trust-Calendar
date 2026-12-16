@@ -42,7 +42,6 @@ import '../widget/my_day_widget.dart';
 import '../widget/up_next_widget.dart';
 import 'calendar_settings.dart';
 import 'package:zerotrust_calendar/l10n/l10n.dart';
-import 'email_links.dart';
 
 /// The latest home screen widget tap not yet acted on. Set by [AppGate]
 /// whether or not the calendar is unlocked; taken by [CalendarHome].
@@ -126,8 +125,8 @@ class _AppGateState extends ConsumerState<AppGate> {
   @override
   Widget build(BuildContext context) {
     return ZtAccountGate(
-      emailRedirectTo: EmailLinks.confirmed,
-      passwordResetRedirectTo: EmailLinks.passwordReset,
+      emailRedirectTo: ZtEmailLinks.confirmed,
+      passwordResetRedirectTo: ZtEmailLinks.passwordResetFor('calendar'),
       beforeOpen: _beforeOpen,
       onSignedOut: _onSignedOut,
       home: (_) => const CalendarHome(),

@@ -4,6 +4,7 @@ import 'package:timezone/timezone.dart' as tz;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
+import 'package:zt_recurrence/zt_recurrence.dart';
 
 import '../app/calendar_settings.dart';
 import '../data/calendar_store.dart';
@@ -12,7 +13,6 @@ import '../data/event_actions.dart';
 import '../data/linked_apps.dart';
 import '../model/calendar_event.dart';
 import '../model/linked_items.dart';
-import '../model/recurrence.dart';
 import '../reminders/reminders.dart';
 import '../util/format.dart';
 import '../util/time_zones.dart';

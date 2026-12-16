@@ -5,12 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 import 'package:zt_assist/zt_assist.dart';
+import 'package:zt_suite_items/zt_suite_items.dart' show SuiteTask;
 
 import '../app/calendar_settings.dart';
 import '../data/calendar_store.dart';
 import '../data/linked_apps.dart';
 import '../model/calendar_event.dart';
-import '../model/linked_items.dart';
 import '../reminders/reminders.dart';
 import '../util/format.dart';
 import '../util/quick_add.dart';
@@ -262,7 +262,7 @@ class _QuickAddSheetState extends ConsumerState<_QuickAddSheet> {
       if (_task) {
         final mirror = await ref.read(linkedMirrorProvider(LinkedApp.tasks).future);
         await mirror.create(
-          LinkedTask.newTaskJson(
+          SuiteTask.newJson(
             title: q.title,
             due: q.start,
             hasTime: q.hasTime,

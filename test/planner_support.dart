@@ -37,7 +37,7 @@ class FakeAccount {
   PlannerSettings settings;
   List<ZtCalendarInfo> calendars = [ZtCalendarInfo.personal];
 
-  /// As [LinkedMirror.lastRefreshOk]: null while the first pull runs.
+  /// As [ZtSiblingMirror.lastRefreshOk]: null while the first pull runs.
   bool? tasksRefreshOk;
   bool synced;
 

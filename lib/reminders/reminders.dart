@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:timezone/timezone.dart' as tz;
+import 'package:zt_reminders/zt_reminders.dart';
 
 import '../model/calendar_event.dart';
 import '../planner/planner_answers.dart';
@@ -62,14 +63,7 @@ class ScheduledReminder {
           '${at.toUtc().toIso8601String()}');
 
   /// FNV-1a, so the id is the same on every run (String.hashCode isn't).
-  static int idFor(String key) {
-    var hash = 0x811c9dc5;
-    for (final unit in key.codeUnits) {
-      hash ^= unit;
-      hash = (hash * 0x01000193) & 0xffffffff;
-    }
-    return hash & 0x7fffffff;
-  }
+  static int idFor(String key) => ztReminderId(key);
 
   /// Carried on the notification so a tap can open the event, and Snooze
   /// can show it again. The title and body are already in the
@@ -351,208 +345,127 @@ class NoopReminderScheduler implements ReminderScheduler {
   Future<void> showNotice(Notice notice) async => notices.add(notice);
 }
 
-class LocalNotificationsReminderScheduler implements ReminderScheduler {
-  LocalNotificationsReminderScheduler([FlutterLocalNotificationsPlugin? plugin])
-    : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+/// [ReminderScheduler] on Core's [ZtReminders], with the channel ids,
+/// notification ids and payloads Calendar always used.
+class ZtRemindersScheduler implements ReminderScheduler {
+  ZtRemindersScheduler([ZtReminders? reminders])
+    : _reminders =
+          reminders ??
+          ZtReminders.forThisPlatform(
+            onBackgroundResponse: onReminderButtonInBackground,
+            handleTap: handleReminderButton,
+          );
 
-  final FlutterLocalNotificationsPlugin _plugin;
-  final _taps = StreamController<ReminderTap>.broadcast();
-  ReminderTap? _launch;
-  Future<void>? _ready;
+  final ZtReminders _reminders;
 
-  static AndroidNotificationDetails get _channel => AndroidNotificationDetails(
-    'event_reminders',
-    currentL10n.eventReminders,
-    channelDescription: currentL10n.remindersBeforeYourEvents,
-    importance: Importance.high,
-    priority: Priority.high,
-    category: AndroidNotificationCategory.event,
-    // The lock screen shows "ZT Calendar", not the event's title.
-    visibility: NotificationVisibility.private,
-  );
+  Future<void> initialize() => _reminders.initialize();
 
-  static NotificationDetails detailsFor(List<String> actions) => NotificationDetails(
-    android: AndroidNotificationDetails(
-      _channel.channelId,
-      _channel.channelName,
-      channelDescription: _channel.channelDescription,
-      importance: _channel.importance,
-      priority: _channel.priority,
-      category: _channel.category,
-      visibility: _channel.visibility,
-      actions: [
-        for (final a in actions)
-          AndroidNotificationAction(
-            a,
-            ReminderAction.labels[a] ?? a,
-            showsUserInterface: !ReminderAction.inBackground(a),
-            cancelNotification: true,
-          ),
-      ],
-    ),
-    iOS: const DarwinNotificationDetails(),
-  );
+  @override
+  Stream<ReminderTap> get taps => _reminders.taps
+      .map((tap) {
+        final p = ReminderPayload.parse(tap.payload);
+        if (p == null) return null;
+        return (
+          eventId: p.eventId,
+          occurrence: p.occurrence,
+          action: tap.action,
+        );
+      })
+      .where((tap) => tap != null)
+      .cast<ReminderTap>();
 
-  static ReminderTap? _tapFrom(NotificationResponse response) {
-    final p = ReminderPayload.parse(response.payload);
-    if (p == null) return null;
-    final action = response.actionId;
-    return (
-      eventId: p.eventId,
-      occurrence: p.occurrence,
-      action: action == null || action.isEmpty ? null : action,
-    );
-  }
+  @override
+  Future<bool> requestPermission() =>
+      _reminders.requestPermission(exactAlarms: true);
 
-  Future<void> _init() => _ready ??= () async {
-    await _plugin.initialize(
-      settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-        // Permission is asked when the first reminder is set, not at launch.
-        iOS: DarwinInitializationSettings(
-          requestAlertPermission: false,
-          requestSoundPermission: false,
-          requestBadgePermission: false,
+  @override
+  Future<void> sync(List<ScheduledReminder> reminders) => _reminders.sync(
+    [
+      for (final r in reminders)
+        ZtReminder.at(
+          id: r.notificationId,
+          at: r.at,
+          title: r.title,
+          body: r.body,
+          payload: r.payload,
+          channel: reminderChannel,
+          actions: reminderActions(r.actions),
+          exact: true,
         ),
-      ),
-      onDidReceiveNotificationResponse: (response) {
-        if (response.actionId == ReminderAction.snooze) {
-          snoozeReminder(_plugin, response).ignore();
-          return;
-        }
-        if (planAnswerOf(response) case final answer?) {
-          recordPlanAnswer(answer).ignore();
-          return;
-        }
-        final tap = _tapFrom(response);
-        if (tap != null) _taps.add(tap);
-      },
-      onDidReceiveBackgroundNotificationResponse: onReminderButtonInBackground,
-    );
-    final launch = await _plugin.getNotificationAppLaunchDetails();
-    final response = launch?.notificationResponse;
-    if ((launch?.didNotificationLaunchApp ?? false) && response != null) {
-      _launch = _tapFrom(response);
-    }
-  }();
-
-  Future<void> initialize() => _init();
+    ],
+    // Snoozed from the notification: left to fire.
+    keep: (pending) => ReminderPayload.parse(pending.payload)?.snoozed ?? false,
+  );
 
   @override
-  Stream<ReminderTap> get taps async* {
-    try {
-      await _init();
-    } on Object {
-      return;
-    }
-    final launched = _launch;
-    _launch = null;
-    if (launched != null) yield launched;
-    yield* _taps.stream;
-  }
-
-  AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
-      .resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin
-      >();
+  Future<void> cancelAll() => _reminders.cancelAll();
 
   @override
-  Future<bool> requestPermission() async {
-    await _init();
-    final android = _android;
-    if (android != null) {
-      final granted = await android.requestNotificationsPermission() ?? true;
-      if (granted && !(await android.canScheduleExactNotifications() ?? true)) {
-        await android.requestExactAlarmsPermission();
-      }
-      return granted;
-    }
-    final ios = _plugin
-        .resolvePlatformSpecificImplementation<
-          IOSFlutterLocalNotificationsPlugin
-        >();
-    if (ios != null) {
-      return await ios.requestPermissions(alert: true, sound: true) ?? false;
-    }
+  Future<void> showNotice(Notice notice) => _reminders.show(
+    id: notice.notificationId,
+    title: notice.title,
+    body: notice.body,
+    payload: notice.payload,
+    channel: ZtReminderChannel(
+      id: 'new_bookings',
+      name: currentL10n.newBookingsChannel,
+      description: currentL10n.newBookingsChannelHint,
+      importance: Importance.high,
+      priority: Priority.high,
+      category: AndroidNotificationCategory.event,
+      // The lock screen shows "ZT Calendar", not who booked.
+      visibility: NotificationVisibility.private,
+    ),
+  );
+}
+
+/// The channel event reminders come on.
+ZtReminderChannel get reminderChannel => ZtReminderChannel(
+  id: 'event_reminders',
+  name: currentL10n.eventReminders,
+  description: currentL10n.remindersBeforeYourEvents,
+  importance: Importance.high,
+  priority: Priority.high,
+  category: AndroidNotificationCategory.event,
+  // The lock screen shows "ZT Calendar", not the event's title.
+  visibility: NotificationVisibility.private,
+);
+
+/// The buttons [actions] stand for.
+List<ZtReminderAction> reminderActions(List<String> actions) => [
+  for (final a in actions)
+    ZtReminderAction(
+      a,
+      ReminderAction.labels[a] ?? a,
+      opensApp: !ReminderAction.inBackground(a),
+    ),
+];
+
+/// Snooze and a block's answers, pressed while Calendar is in front: done
+/// here, so they don't open anything.
+bool handleReminderButton(ZtReminderTap tap) {
+  if (tap.action == ReminderAction.snooze) {
+    snoozeReminder(FlutterLocalNotificationsPlugin(), tap.payload).ignore();
     return true;
   }
-
-  @override
-  Future<void> sync(List<ScheduledReminder> reminders) async {
-    await _init();
-    final wanted = {for (final r in reminders) r.notificationId: r};
-    final pending = await _plugin.pendingNotificationRequests();
-    for (final request in pending) {
-      // Snoozed from the notification: left to fire.
-      if (ReminderPayload.parse(request.payload)?.snoozed ?? false) continue;
-      final want = wanted[request.id];
-      if (want == null) {
-        await _plugin.cancel(id: request.id);
-      } else if (request.title == want.title &&
-          request.body == want.body &&
-          request.payload == want.payload) {
-        wanted.remove(request.id); // Already scheduled as it should be.
-      }
-    }
-    if (wanted.isEmpty) return;
-    final exact = await _android?.canScheduleExactNotifications() ?? true;
-    for (final r in wanted.values) {
-      await _plugin.zonedSchedule(
-        id: r.notificationId,
-        title: r.title,
-        body: r.body,
-        payload: r.payload,
-        // An absolute instant, so the device's time zone doesn't matter.
-        scheduledDate: tz.TZDateTime.from(r.at.toUtc(), tz.UTC),
-        notificationDetails: detailsFor(r.actions),
-        androidScheduleMode: exact
-            ? AndroidScheduleMode.exactAllowWhileIdle
-            : AndroidScheduleMode.inexactAllowWhileIdle,
-      );
-    }
+  if (planAnswerOf(tap.response) case final answer?) {
+    recordPlanAnswer(answer).ignore();
+    return true;
   }
-
-  @override
-  Future<void> cancelAll() async {
-    await _init();
-    await _plugin.cancelAll();
-  }
-
-  @override
-  Future<void> showNotice(Notice notice) async {
-    await _init();
-    await _plugin.show(
-      id: notice.notificationId,
-      title: notice.title,
-      body: notice.body,
-      payload: notice.payload,
-      notificationDetails: NotificationDetails(
-        android: AndroidNotificationDetails(
-          'new_bookings',
-          currentL10n.newBookingsChannel,
-          channelDescription: currentL10n.newBookingsChannelHint,
-          importance: Importance.high,
-          priority: Priority.high,
-          category: AndroidNotificationCategory.event,
-          // The lock screen shows "ZT Calendar", not who booked.
-          visibility: NotificationVisibility.private,
-        ),
-        iOS: const DarwinNotificationDetails(),
-      ),
-    );
-  }
+  return false;
 }
 
 /// Shows the reminder again in [ReminderAction.snoozeFor], as the same
-/// text, without opening the app (it may be locked).
+/// text, without opening the app (it may be locked). [payload] is the
+/// reminder's own, as [ztReminderPayload] reads it.
 Future<void> snoozeReminder(
   FlutterLocalNotificationsPlugin plugin,
-  NotificationResponse response,
+  String? payload,
 ) async {
-  final p = ReminderPayload.parse(response.payload);
+  final p = ReminderPayload.parse(payload);
   if (p == null) return;
   final again = DateTime.now().toUtc().add(ReminderAction.snoozeFor);
-  final payload = ReminderPayload(
+  final snoozed = ReminderPayload(
     eventId: p.eventId,
     occurrence: p.occurrence,
     title: p.title,
@@ -564,9 +477,17 @@ Future<void> snoozeReminder(
     id: ScheduledReminder.idFor('snooze|${p.eventId}|${p.occurrence?.toUtc().toIso8601String()}'),
     title: p.title,
     body: p.body,
-    payload: payload.encode(),
+    payload: snoozed.encode(),
     scheduledDate: tz.TZDateTime.from(again, tz.UTC),
-    notificationDetails: LocalNotificationsReminderScheduler.detailsFor(p.actions),
+    notificationDetails: ZtLocalNotifications.detailsFor(
+      ZtScheduledReminder(
+        id: 0,
+        title: p.title,
+        body: p.body,
+        channel: reminderChannel,
+        actions: reminderActions(p.actions),
+      ),
+    ),
     androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
   );
 }
@@ -575,7 +496,9 @@ Future<void> snoozeReminder(
 /// for any other button or tap.
 PlanAnswer? planAnswerOf(NotificationResponse response) {
   final kind = ReminderAction.planAnswer(response.actionId);
-  final payload = kind == null ? null : ReminderPayload.parse(response.payload);
+  final payload = kind == null
+      ? null
+      : ReminderPayload.parse(ztReminderPayload(response.payload));
   return kind == null || payload == null ? null : PlanAnswer(payload.eventId, kind);
 }
 
@@ -597,7 +520,7 @@ void onReminderButtonInBackground(NotificationResponse response) {
           android: AndroidInitializationSettings('@mipmap/ic_launcher'),
         ),
       )
-      .then((_) => snoozeReminder(plugin, response))
+      .then((_) => snoozeReminder(plugin, ztReminderPayload(response.payload)))
       .ignore();
 }
 
@@ -607,5 +530,5 @@ final reminderSchedulerProvider = Provider<ReminderScheduler>((ref) {
           defaultTargetPlatform == TargetPlatform.iOS)) {
     return NoopReminderScheduler();
   }
-  return LocalNotificationsReminderScheduler();
+  return ZtRemindersScheduler();
 });

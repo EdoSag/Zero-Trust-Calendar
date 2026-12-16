@@ -3237,4 +3237,16 @@ class AppL10nHe extends AppL10n {
 
   @override
   String get assistFailed => 'ZT Assist לא הצליח לענות. אפשר לנסות שוב.';
+
+  @override
+  String get settingsScheduling => 'תזמון';
+
+  @override
+  String get settingsNewEvents => 'אירועים חדשים';
+
+  @override
+  String get settingsNotifications => 'התראות';
+
+  @override
+  String get settingsConnectedApps => 'אפליקציות מחוברות';
 }

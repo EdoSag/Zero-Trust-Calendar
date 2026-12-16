@@ -8,6 +8,9 @@ import 'package:zerotrust_calendar/ics/ics.dart';
 import 'package:zerotrust_calendar/model/calendar_event.dart';
 import 'package:zerotrust_calendar/model/linked_items.dart';
 import 'package:zerotrust_calendar/reminders/reminders.dart';
+import 'package:zt_recurrence/zt_recurrence.dart'
+    show HolidayFeed, findMeetingLink;
+import 'package:zt_suite_items/zt_suite_items.dart' show SuiteTask;
 
 void main() {
   group('event fields', () {
@@ -159,7 +162,7 @@ void main() {
     });
 
     test('holiday feeds are https Google public calendars', () {
-      for (final h in holidayCalendars) {
+      for (final h in HolidayFeed.all) {
         expect(h.url, startsWith('https://calendar.google.com/calendar/ical/'));
         expect(h.url, endsWith('/public/basic.ics'));
       }
@@ -204,16 +207,21 @@ void main() {
   group('tasks', () {
     test('new tasks look like ZT Tasks tasks', () {
       final now = DateTime(2026, 11, 10, 9);
-      final json = LinkedTask.newTaskJson(title: 'Pay rent', due: DateTime(2026, 11, 13, 15), hasTime: false, now: now);
+      final json = SuiteTask.newJson(
+        title: 'Pay rent',
+        due: DateTime(2026, 11, 13, 15),
+        hasTime: false,
+        now: now,
+      );
       expect(json['dueDate'], '2026-11-13T00:00:00.000');
       expect(json['isCompleted'], isFalse);
       expect(json.containsKey('kind'), isFalse);
       final task = LinkedTask.fromItem('t1', json)!;
       expect(task.title, 'Pay rent');
-      final done = LinkedTask.completedJson(json, true, now);
+      final done = SuiteTask.completedJson(json, true, now);
       expect(done['isCompleted'], isTrue);
       expect(done['completedAt'], now.toIso8601String());
-      expect(LinkedTask.completedJson(done, false, now)['completedAt'], isNull);
+      expect(SuiteTask.completedJson(done, false, now)['completedAt'], isNull);
     });
   });
 

@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zerotrust_calendar/model/recurrence.dart';
+import 'package:zt_recurrence/zt_recurrence.dart';
 
 List<DateTime> first(String rule, DateTime start, int n) =>
     RecurrenceRule.tryParse(rule)!.occurrences(start).take(n).toList();

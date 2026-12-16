@@ -38,7 +38,7 @@ QuickAdd mergeAssistReading(
       allDay: true,
       hasDate: day != null,
       hasTime: false,
-      lengthMinutes: own.lengthMinutes,
+      minutes: own.minutes,
       location: location,
       rule: own.rule,
     );
@@ -57,7 +57,7 @@ QuickAdd mergeAssistReading(
   // the one given in words ("for 2 hours") next to a time it could not read.
   final ownLength = own.hasTime && own.hasLength
       ? own.end.difference(own.start).inMinutes
-      : own.lengthMinutes;
+      : own.minutes;
   final length = read.lengthMinutes ?? ownLength;
   return QuickAdd(
     title: title,
@@ -67,7 +67,7 @@ QuickAdd mergeAssistReading(
     hasDate: day != null,
     hasTime: true,
     hasLength: length != null,
-    lengthMinutes: length,
+    minutes: length,
     // Counted back from the start, so only with a time.
     remindMinutesBefore: read.remindMinutesBefore,
     location: location,
