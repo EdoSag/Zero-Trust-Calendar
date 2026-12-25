@@ -8,6 +8,7 @@ import 'package:home_widget/home_widget.dart';
 import 'package:intl/intl.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 import 'package:zt_scheduler/zt_scheduler.dart' show PastBlocks;
+import 'package:zt_sharing_ui/zt_sharing_ui.dart' show ZtFamilyCircle, ztFamilyPublisherProvider;
 
 import '../caldav/caldav_bridge.dart';
 import '../data/calendar_store.dart';
@@ -18,7 +19,6 @@ import '../data/linked_apps.dart';
 import '../data/phone_calendar_sync.dart';
 import '../data/shared_calendars.dart';
 import '../data/subscriptions.dart';
-import '../data/time_links.dart';
 import '../model/calendar_event.dart';
 import '../planner/planner_controller.dart';
 import '../planner/planner_model.dart';
@@ -31,7 +31,7 @@ import '../ui/linked_pickers.dart';
 import '../ui/event_details_page.dart';
 import '../ui/home_page.dart';
 import '../ui/navigation.dart';
-import '../ui/pick_for_keyboard_page.dart';
+import '../ui/event_pick.dart';
 import '../ui/quick_add_sheet.dart';
 import '../ui/planner_widgets.dart';
 import '../util/format.dart';
@@ -233,24 +233,13 @@ class _CalendarHomeState extends ConsumerState<CalendarHome> {
   }
 
   /// ZT Keyboard's "Insert from ZT apps" key: pick a date or an event's time
-  /// for the keyboard to type. Only reached once the vault is unlocked.
-  /// ZT Time asks the same way for an event to link a time entry to
-  /// (WANT_ITEM): an event tapped then goes back with its id and times.
+  /// for the keyboard to type (Core's zt_keyboard_pick). Only reached once
+  /// the vault is unlocked. ZT Time asks the same way for an event to link
+  /// a time entry to (WANT_ITEM): an event tapped then goes back with its
+  /// id and times.
   Future<void> _takeKeyboardPick() async {
-    if (!await KeyboardPick.requested() || !mounted) return;
-    final wantItem = await KeyboardPick.wantsItem();
     if (!mounted) return;
-    final picked = await Navigator.of(
-      context,
-    ).push<Object>(MaterialPageRoute(builder: (_) => PickForKeyboardPage(wantItem: wantItem)));
-    switch (picked) {
-      case PickedItem item:
-        await KeyboardPick.finish(item.text, item: item.toChannel());
-      case String text:
-        await KeyboardPick.finish(text);
-      default:
-        await KeyboardPick.finish(null);
-    }
+    await takeCalendarKeyboardPick(context);
   }
 
   /// "Up next" and "My day" open today; their + opens a new event. The app
@@ -510,15 +499,21 @@ class _CalendarHomeState extends ConsumerState<CalendarHome> {
   /// Keeps ZT Family's hub showing the next time of repeating family events
   /// (it lists what the summary says, and a series' summary would stay on
   /// its first time).
+  /// Through Core's shared publisher: nothing while locked, and the
+  /// circles read again after it writes.
   Future<void> _refreshFamilySummaries(DateTime now) async {
-    final circles = ref.read(ztFamilySpacesProvider);
-    for (final e in circles.entries) {
-      final space = e.space;
-      if (space == null) continue;
+    final publisher = ref.read(ztFamilyPublisherProvider);
+    final List<ZtFamilyCircle> circles;
+    try {
+      circles = await publisher.read();
+    } on Object {
+      return;
+    }
+    for (final circle in circles) {
       try {
-        for (final event in staleFamilySummaries(await space.store.all(), now)) {
-          await ref.read(ztFamilySpacesProvider.notifier).save(
-            e.info.id,
+        for (final event in staleFamilySummaries(circle.items, now)) {
+          await publisher.save(
+            circle.spaceId,
             familyEventItemId(event.id),
             familyEventJson(event, now: now),
           );

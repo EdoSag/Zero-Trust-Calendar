@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
 import 'package:zerotrust_calendar/data/family_circles.dart';
 import 'package:zerotrust_calendar/model/calendar_event.dart';
+import 'package:zt_sharing_ui/zt_sharing_ui.dart' show ZtFamilyCircle;
 
 const alice = '00000000-0000-4000-8000-00000000000a';
 const bob = '00000000-0000-4000-8000-00000000000b';
@@ -124,6 +125,12 @@ void main() {
     final read = readFamilyCircle(circle.id, await as.store.all());
     expect(read.name, 'Sagron family');
     expect(read.events, hasLength(1));
+    // The same through Core's shared reader, as familyCirclesProvider reads
+    // it: the circle's name and Calendar's event only.
+    final shared = await ZtFamilyCircle.read(as);
+    expect(shared.name, 'Sagron family');
+    expect(shared.spaceId, circle.id);
+    expect([for (final e in readFamilyCircle(shared.spaceId, shared.items).events) e.id], ['e1']);
     final e = read.events.single;
     expect(e.id, 'e1');
     expect(e.calendarId, familyCalendarId(circle.id));

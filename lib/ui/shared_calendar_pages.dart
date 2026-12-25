@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:qr_code_scanner_plus/qr_code_scanner_plus.dart';
-import 'package:qr_flutter/qr_flutter.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
+import 'package:zt_qr_scan/zt_qr_scan.dart';
+import 'package:zt_sharing_ui/zt_sharing_ui.dart';
 
 import '../data/calendar_store.dart';
 import '../data/find_a_time.dart';
@@ -14,6 +12,156 @@ import '../planner/planner_controller.dart';
 import '../util/format.dart';
 import 'find_a_time_page.dart';
 import 'package:zerotrust_calendar/l10n/l10n.dart';
+
+// The people, invite, code-compare, join and waiting screens are Core's
+// shared ones (zt_sharing_ui), in Calendar's words, and the QR scan is
+// Core's zt_qr_scan page. What is about calendars stays here: the create
+// dialog (name, your name and colour), this member's colour and
+// visibility, rename, busy times and "Find a time".
+
+/// Calendar's words on the shared sharing screens ("Admin", "Leave
+/// calendar", its invite and join texts).
+class CalendarSharingStrings extends ZtSharingStrings {
+  CalendarSharingStrings(super.base, this._l) : super.from();
+
+  final AppL10n _l;
+
+  @override
+  String get cancel => _l.cancel;
+  @override
+  String get later => _l.later;
+  @override
+  String get done => _l.done;
+  @override
+  String get needsInternet => _l.needsInternet;
+  @override
+  String get gone => _l.sharedCalendarGone;
+  @override
+  String get waitingToJoin => _l.waitingToJoin;
+  @override
+  String get waitingExplain => _l.waitingToJoinBody;
+  @override
+  String get e2e => '${_l.roleMemberHint} ${_l.roleAdminHint}';
+  @override
+  String people(int count) => _l.nMembers(count);
+  @override
+  String youName(String name) => _l.memberYou(name);
+  @override
+  String get owner => _l.roleAdmin;
+  @override
+  String get member => _l.roleMember;
+  @override
+  String get makeOwner => _l.makeAdmin;
+  @override
+  String get makeMember => _l.makeMember;
+  @override
+  String get remove => _l.remove;
+  @override
+  String removeQ(String name) => _l.removeMemberTitle(name);
+  @override
+  String removeExplain(String title) => _l.removeMemberBody;
+  @override
+  String get invitePeople => _l.invitePeople;
+  @override
+  String get leave => _l.leaveCalendar;
+  @override
+  String leaveQ(String title) => _l.leaveCalendarTitle(title);
+  @override
+  String get leaveExplain => _l.leaveCalendarBody;
+  @override
+  String get deleteForEveryone => _l.deleteForEveryone;
+  @override
+  String deleteQ(String title) => _l.deleteForEveryoneTitle(title);
+  @override
+  String get deleteExplain => _l.deleteForEveryoneBody;
+  @override
+  String inviteTo(String title) => _l.inviteTo(title);
+  @override
+  String inviteIntro(String app) => _l.inviteIntro;
+  @override
+  String get inviteAsOwner => _l.inviteAsAdmin;
+  // What Calendar said under its Member / Admin choice, both lines.
+  @override
+  String get inviteAsOwnerHint => '${_l.roleAdminHint} ${_l.roleMemberHint}';
+  @override
+  String get createInvite => _l.createInvite;
+  @override
+  String inviteReady(String app) => _l.inviteReady;
+  @override
+  String get inviteQr => _l.inviteQr;
+  @override
+  String get copyLink => _l.copyLink;
+  @override
+  String get linkCopied => _l.linkCopied;
+  @override
+  String get sendLink => _l.shareLink;
+  @override
+  String inviteMessage(String title, String app, String link) =>
+      _l.inviteMessage(title, link);
+  @override
+  String get inviteNextSteps => _l.inviteNextSteps;
+  @override
+  String get checkForAnswers => _l.checkForAnswers;
+  @override
+  String joinRequest(String name) => _l.joinRequest(name);
+  @override
+  String get joinRequestHint => _l.joinRequestHint;
+  @override
+  String confirmJoinTitle(String name, String title) =>
+      _l.confirmJoinTitle(name, title);
+  @override
+  String get confirmJoinBody => _l.confirmJoinBody;
+  @override
+  String get codesMatch => _l.codesMatch;
+  @override
+  String get codesDiffer => _l.codesDiffer;
+  @override
+  String joined(String name) => _l.joinedCalendar(name);
+  @override
+  String get joinTitle => _l.joinSharedCalendar;
+  @override
+  String get joinIntro => _l.joinIntro;
+  @override
+  String get inviteLink => _l.inviteLink;
+  @override
+  String get scanQr => _l.scanQr;
+  @override
+  String get yourName => _l.yourName;
+  @override
+  String get yourNameHint => _l.yourNameHint;
+  @override
+  String get nameRequired => _l.requiredField;
+  @override
+  String get join => _l.join;
+  @override
+  String get joinCodeTitle => _l.joinCodeTitle;
+  @override
+  String get joinCodeBody => _l.joinCodeBody;
+  @override
+  String get inviteOtherApp => _l.inviteOtherApp;
+  @override
+  String inviteInvalid(String app) => _l.inviteInvalid;
+  @override
+  String get inviteUsed => _l.inviteUsed;
+  @override
+  String get name => _l.name;
+  @override
+  String get save => _l.save;
+}
+
+/// Calendar's words for the shared sharing screens below [child]: put
+/// above the app's routes (the app frame's builder), so pushed pages and
+/// dialogs have them too. The pages here wrap themselves in it as well.
+Widget calendarSharingScope(Widget child) =>
+    ZtSharingStringsScope(strings: _calendarStrings, child: child);
+
+ZtSharingStrings _calendarStrings(BuildContext context, ZtSharingStrings base) =>
+    CalendarSharingStrings(base, context.l10n);
+
+/// Bumps Calendar's revision, so its screens read the shared calendars
+/// again at once (after member changes, someone let in or turned down,
+/// joining or leaving).
+void _changed(WidgetRef ref) => ref.read(sharedRevisionProvider.notifier).bump();
 
 void _snack(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
@@ -163,11 +311,16 @@ class _Palette extends StatelessWidget {
   );
 }
 
-/// One shared calendar: its members, invites, this member's own colour and
-/// visibility, and leave or delete.
+/// One shared calendar: the shared people screen (members, invites, the
+/// code to compare while waiting, leave and delete) with Calendar's own
+/// rows (rename, this member's own colour and visibility, busy times and
+/// "Find a time") and privacy note.
 class SharedCalendarPage extends ConsumerWidget {
-  const SharedCalendarPage({super.key, required this.spaceId});
+  const SharedCalendarPage({super.key, required this.spaceId, this.inviteNow = false});
   final String spaceId;
+
+  /// Opens the invite right away (just made).
+  final bool inviteNow;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -178,171 +331,91 @@ class SharedCalendarPage extends ConsumerWidget {
     final mine = (ref.watch(calendarsProvider).value ?? const [])
         .where((c) => c.id == sharedCalendarId(spaceId))
         .firstOrNull;
-    if (shared == null) {
-      return Scaffold(
-        appBar: AppBar(),
-        body: Center(child: Text(l.sharedCalendarGone)),
-      );
-    }
-    if (shared.waiting) return _WaitingPage(calendar: shared);
-    final me = ref.read(accountServiceProvider).currentUserId;
-    final joins = [
-      for (final j
-          in ref.watch(pendingJoinsProvider).value ?? const <PendingJoin>[])
-        if (j.spaceId == spaceId) j,
-    ];
-    final name = mine?.name ?? shared.info.name;
-    final color = mine?.color ?? shared.info.color;
-    final members = [...shared.members]
-      ..sort((a, b) {
-        if (a.role != b.role) return a.role == SpaceRole.admin ? -1 : 1;
-        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
-      });
-    return Scaffold(
-      appBar: AppBar(title: Text(name)),
-      body: ListView(
-        children: [
-          for (final j in joins)
-            Card(
-              margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: ListTile(
-                leading: const Icon(Icons.person_add_alt),
-                title: Text(l.joinRequest(j.name)),
-                subtitle: Text(l.joinRequestHint),
-                onTap: () => confirmJoin(context, ref, j, calendarName: name),
-              ),
-            ),
-          ListTile(
-            leading: Icon(
-              shared.family ? Icons.family_restroom : Icons.group,
-              color: Color(color),
-            ),
-            title: Text(name),
-            subtitle: Text(
-              shared.isAdmin ? l.sharedYouAreAdmin : l.sharedYouAreMember,
-            ),
-            trailing: shared.isAdmin ? const Icon(Icons.edit_outlined) : null,
-            onTap: shared.isAdmin
-                ? () => _rename(context, ref, shared, name)
-                : null,
-          ),
-          ListTile(
-            leading: Icon(Icons.palette_outlined, color: Color(color)),
-            title: Text(l.myColour),
-            subtitle: Text(l.myColourHint),
-            onTap: () => _pickColour(context, ref, mine, shared),
-          ),
-          SwitchListTile(
-            secondary: const Icon(Icons.visibility_outlined),
-            title: Text(l.showInMyCalendar),
-            value: !(mine?.hidden ?? false),
-            onChanged: (show) => ref
-                .read(sharedCalendarActionsProvider)
-                .saveMyChoice(_choice(mine, shared).copyWith(hidden: !show)),
-          ),
-          SwitchListTile(
-            secondary: const Icon(Icons.event_busy_outlined),
-            title: Text(l.shareBusyTimes),
-            subtitle: Text(l.shareBusyTimesHint),
-            // The busy item in the space is the switch, so all of this
-            // account's phones agree on it.
-            value: shared.busy.any((b) => b.userId == me),
-            onChanged: (on) => _setSharingBusy(context, ref, shared, on),
-          ),
-          ListTile(
-            leading: const Icon(Icons.manage_search),
-            title: Text(l.findATime),
-            subtitle: Text(
-              l.findATimeSharing(
-                shared.busy
-                    .where((b) => members.any((m) => m.userId == b.userId))
-                    .length,
-                members.length,
-              ),
-            ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => FindATimePage(spaceId: spaceId),
-              ),
-            ),
-          ),
-          const Divider(),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: Text(
-              l.nMembers(members.length),
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-          ),
-          for (final m in members)
-            ListTile(
-              leading: CircleAvatar(
-                child: Text(
-                  m.name.trim().isEmpty ? '?' : m.name.trim()[0].toUpperCase(),
-                ),
-              ),
-              title: Text(m.userId == me ? l.memberYou(m.name) : m.name),
-              subtitle: Text(
-                m.role == SpaceRole.admin ? l.roleAdmin : l.roleMember,
-              ),
-              trailing: shared.isAdmin && m.userId != me
-                  ? PopupMenuButton<String>(
-                      tooltip: l.memberOptions,
-                      onSelected: (v) => _memberAction(context, ref, m, v),
-                      itemBuilder: (_) => [
-                        PopupMenuItem(
-                          value: 'role',
-                          child: Text(
-                            m.role == SpaceRole.admin
-                                ? l.makeMember
-                                : l.makeAdmin,
-                          ),
-                        ),
-                        PopupMenuItem(value: 'remove', child: Text(l.remove)),
-                      ],
-                    )
-                  : null,
-            ),
-          if (shared.isAdmin)
-            ListTile(
-              leading: const Icon(Icons.person_add_alt),
-              title: Text(l.invitePeople),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => InvitePage(spaceId: spaceId),
-                ),
-              ),
-            ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(
-              l.sharedPrivacyNote,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ),
-          const Divider(),
-          ListTile(
-            leading: const Icon(Icons.logout),
-            title: Text(l.leaveCalendar),
-            onTap: () => _leave(context, ref, name),
-          ),
-          if (shared.isAdmin)
-            ListTile(
-              leading: Icon(
-                Icons.delete_outline,
-                color: Theme.of(context).colorScheme.error,
-              ),
-              title: Text(
-                l.deleteForEveryone,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-              onTap: () => _delete(context, ref, name),
-            ),
-          const SizedBox(height: 24),
-        ],
+    final name = mine?.name ?? shared?.info.name ?? '';
+    return calendarSharingScope(
+      ZtSpacePage(
+        spaceId: spaceId,
+        title: name,
+        inviteNow: inviteNow,
+        settings: (context, _) => shared == null || shared.waiting
+            ? const []
+            : _rows(context, ref, shared, mine, name),
+        note: l.sharedPrivacyNote,
+        onChanged: () => _changed(ref),
+        // Forget this member's own colour and hidden choice.
+        onLeft: ({required bool deleted}) =>
+            ref.read(sharedCalendarActionsProvider).forgetChoice(spaceId),
       ),
     );
+  }
+
+  List<Widget> _rows(
+    BuildContext context,
+    WidgetRef ref,
+    SharedCalendar shared,
+    ZtCalendarInfo? mine,
+    String name,
+  ) {
+    final l = context.l10n;
+    final me = ref.read(accountServiceProvider).currentUserId;
+    final color = mine?.color ?? shared.info.color;
+    final members = shared.members;
+    return [
+      ListTile(
+        leading: Icon(
+          shared.family ? Icons.family_restroom : Icons.group,
+          color: Color(color),
+        ),
+        title: Text(name),
+        subtitle: Text(
+          shared.isAdmin ? l.sharedYouAreAdmin : l.sharedYouAreMember,
+        ),
+        trailing: shared.isAdmin ? const Icon(Icons.edit_outlined) : null,
+        onTap: shared.isAdmin ? () => _rename(context, ref, shared, name) : null,
+      ),
+      ListTile(
+        leading: Icon(Icons.palette_outlined, color: Color(color)),
+        title: Text(l.myColour),
+        subtitle: Text(l.myColourHint),
+        onTap: () => _pickColour(context, ref, mine, shared),
+      ),
+      SwitchListTile(
+        secondary: const Icon(Icons.visibility_outlined),
+        title: Text(l.showInMyCalendar),
+        value: !(mine?.hidden ?? false),
+        onChanged: (show) => ref
+            .read(sharedCalendarActionsProvider)
+            .saveMyChoice(_choice(mine, shared).copyWith(hidden: !show)),
+      ),
+      SwitchListTile(
+        secondary: const Icon(Icons.event_busy_outlined),
+        title: Text(l.shareBusyTimes),
+        subtitle: Text(l.shareBusyTimesHint),
+        // The busy item in the space is the switch, so all of this
+        // account's phones agree on it.
+        value: shared.busy.any((b) => b.userId == me),
+        onChanged: (on) => _setSharingBusy(context, ref, shared, on),
+      ),
+      ListTile(
+        leading: const Icon(Icons.manage_search),
+        title: Text(l.findATime),
+        subtitle: Text(
+          l.findATimeSharing(
+            shared.busy
+                .where((b) => members.any((m) => m.userId == b.userId))
+                .length,
+            members.length,
+          ),
+        ),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => FindATimePage(spaceId: spaceId),
+          ),
+        ),
+      ),
+      const Divider(),
+    ];
   }
 
   ZtCalendarInfo _choice(ZtCalendarInfo? mine, SharedCalendar shared) =>
@@ -477,559 +550,74 @@ class SharedCalendarPage extends ConsumerWidget {
       if (context.mounted) _snack(context, l.needsInternet);
     }
   }
-
-  Future<void> _memberAction(
-    BuildContext context,
-    WidgetRef ref,
-    SpaceMember m,
-    String action,
-  ) async {
-    final l = context.l10n;
-    final spaces = ref.read(ztSpacesProvider.notifier);
-    try {
-      if (action == 'role') {
-        await spaces.setRole(
-          spaceId,
-          m.userId,
-          m.role == SpaceRole.admin ? SpaceRole.member : SpaceRole.admin,
-        );
-      } else if (action == 'remove') {
-        final ok = await _confirm(
-          context,
-          l.removeMemberTitle(m.name),
-          l.removeMemberBody,
-          l.remove,
-        );
-        if (ok) await spaces.remove(spaceId, m.userId);
-      }
-      ref.read(sharedRevisionProvider.notifier).bump();
-    } on Object {
-      if (context.mounted) _snack(context, l.needsInternet);
-    }
-  }
-
-  Future<void> _leave(BuildContext context, WidgetRef ref, String name) async {
-    final l = context.l10n;
-    if (!await _confirm(
-      context,
-      l.leaveCalendarTitle(name),
-      l.leaveCalendarBody,
-      l.leaveCalendar,
-    )) {
-      return;
-    }
-    try {
-      await ref.read(sharedCalendarActionsProvider).leave(spaceId);
-      if (context.mounted) Navigator.of(context).pop();
-    } on Object {
-      if (context.mounted) _snack(context, l.needsInternet);
-    }
-  }
-
-  Future<void> _delete(BuildContext context, WidgetRef ref, String name) async {
-    final l = context.l10n;
-    if (!await _confirm(
-      context,
-      l.deleteForEveryoneTitle(name),
-      l.deleteForEveryoneBody,
-      l.delete,
-    )) {
-      return;
-    }
-    try {
-      await ref.read(sharedCalendarActionsProvider).delete(spaceId);
-      if (context.mounted) Navigator.of(context).pop();
-    } on Object {
-      if (context.mounted) _snack(context, l.needsInternet);
-    }
-  }
-}
-
-Future<bool> _confirm(
-  BuildContext context,
-  String title,
-  String body,
-  String action,
-) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (d) => AlertDialog(
-        title: Text(title),
-        content: Text(body),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(d).pop(false),
-            child: Text(context.l10n.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(d).pop(true),
-            child: Text(action),
-          ),
-        ],
-      ),
-    ) ??
-    false;
-
-/// A calendar this account asked to join: the code to compare with the
-/// admin, until they let it in.
-class _WaitingPage extends ConsumerWidget {
-  const _WaitingPage({required this.calendar});
-  final SharedCalendar calendar;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l = context.l10n;
-    return Scaffold(
-      appBar: AppBar(title: Text(l.waitingToJoin)),
-      body: ListView(
-        padding: const EdgeInsets.all(24),
-        children: [
-          const Icon(Icons.hourglass_top, size: 48),
-          const SizedBox(height: 16),
-          Text(l.waitingToJoinBody, textAlign: TextAlign.center),
-          if (calendar.joinCode case final code?) ...[
-            const SizedBox(height: 16),
-            Text(
-              code,
-              textAlign: TextAlign.center,
-              textDirection: TextDirection.ltr,
-              style: Theme.of(
-                context,
-              ).textTheme.displaySmall?.copyWith(letterSpacing: 3),
-            ),
-          ],
-          const SizedBox(height: 24),
-          OutlinedButton(
-            onPressed: () async {
-              try {
-                await ref
-                    .read(sharedCalendarActionsProvider)
-                    .leave(calendar.spaceId);
-                if (context.mounted) Navigator.of(context).pop();
-              } on Object {
-                if (context.mounted) _snack(context, l.needsInternet);
-              }
-            },
-            child: Text(l.cancelJoin),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// People who answered this account's invites, across its calendars.
-final pendingJoinsProvider = FutureProvider<List<PendingJoin>>((ref) async {
-  ref.watch(sharedRevisionProvider);
-  final spaces = ref.watch(ztSpacesProvider);
-  final controller = ref.read(ztSpacesProvider.notifier);
-  final out = <PendingJoin>[];
-  for (final e in spaces.entries) {
-    if (e.info.myRole != SpaceRole.admin || e.space == null) continue;
-    try {
-      out.addAll(await controller.pendingJoins(e.info.id));
-    } on Object {
-      // Offline: shown on the next try.
-    }
-  }
-  return out;
-});
-
-/// The admin compares the code on the other person's phone, then lets them
-/// in.
-Future<void> confirmJoin(
-  BuildContext context,
-  WidgetRef ref,
-  PendingJoin j, {
-  required String calendarName,
-}) async {
-  final l = context.l10n;
-  final spaces = ref.read(ztSpacesProvider.notifier);
-  final choice = await showDialog<String>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(l.confirmJoinTitle(j.name, calendarName)),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(l.confirmJoinBody),
-          const SizedBox(height: 16),
-          Text(
-            j.verificationCode,
-            style: Theme.of(ctx).textTheme.headlineMedium?.copyWith(
-              fontFeatures: const [FontFeature.tabularFigures()],
-              letterSpacing: 2,
-            ),
-            textDirection: TextDirection.ltr,
-          ),
-          const SizedBox(height: 8),
-          Text(j.role == SpaceRole.admin ? l.roleAdmin : l.roleMember),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx, 'reject'),
-          child: Text(l.codesDiffer),
-        ),
-        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l.later)),
-        TextButton(
-          onPressed: () => Navigator.pop(ctx, 'ok'),
-          child: Text(l.codesMatch),
-        ),
-      ],
-    ),
-  );
-  try {
-    if (choice == 'ok') {
-      await spaces.confirm(j);
-      if (context.mounted) _snack(context, l.joinedCalendar(j.name));
-    } else if (choice == 'reject') {
-      await spaces.revokeInvite(j.inviteId);
-    } else {
-      return;
-    }
-  } on Object {
-    if (context.mounted) _snack(context, l.needsInternet);
-  }
-  ref.read(sharedRevisionProvider.notifier).bump();
 }
 
 /// Invites someone to a shared calendar: a link to send, or a QR code to
-/// scan in person. Then shows who answered, to confirm with the code.
-class InvitePage extends ConsumerStatefulWidget {
+/// scan in person, as a member or an admin. Then shows who answered, to
+/// confirm with the code (the shared [ZtInvitePage], in Calendar's words).
+class InvitePage extends ConsumerWidget {
   const InvitePage({super.key, required this.spaceId});
   final String spaceId;
 
   @override
-  ConsumerState<InvitePage> createState() => _InvitePageState();
-}
-
-class _InvitePageState extends ConsumerState<InvitePage> {
-  SpaceRole _role = SpaceRole.member;
-  SpaceInviteLink? _link;
-  bool _busy = false;
-
-  Future<void> _create() async {
-    setState(() => _busy = true);
-    try {
-      final link = await ref
-          .read(ztSpacesProvider.notifier)
-          .invite(widget.spaceId, role: _role);
-      if (mounted) setState(() => _link = link);
-    } on Object {
-      if (mounted) _snack(context, context.l10n.needsInternet);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
+  Widget build(BuildContext context, WidgetRef ref) {
     final name =
         (ref.watch(calendarsProvider).value ?? const [])
-            .where((c) => c.id == sharedCalendarId(widget.spaceId))
+            .where((c) => c.id == sharedCalendarId(spaceId))
             .firstOrNull
             ?.name ??
         '';
-    final joins = [
-      for (final j
-          in ref.watch(pendingJoinsProvider).value ?? const <PendingJoin>[])
-        if (j.spaceId == widget.spaceId) j,
-    ];
-    final link = _link;
-    return Scaffold(
-      appBar: AppBar(title: Text(l.inviteTo(name))),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          for (final j in joins)
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.person_add_alt),
-                title: Text(l.joinRequest(j.name)),
-                subtitle: Text(l.joinRequestHint),
-                onTap: () => confirmJoin(context, ref, j, calendarName: name),
-              ),
-            ),
-          if (link == null) ...[
-            Text(l.inviteIntro),
-            const SizedBox(height: 16),
-            SegmentedButton<SpaceRole>(
-              segments: [
-                ButtonSegment(
-                  value: SpaceRole.member,
-                  label: Text(l.roleMember),
-                ),
-                ButtonSegment(value: SpaceRole.admin, label: Text(l.roleAdmin)),
-              ],
-              selected: {_role},
-              onSelectionChanged: (s) => setState(() => _role = s.first),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              _role == SpaceRole.admin ? l.roleAdminHint : l.roleMemberHint,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 24),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
-              onPressed: _busy ? null : _create,
-              icon: const Icon(Icons.qr_code),
-              label: Text(l.createInvite),
-            ),
-          ] else ...[
-            Text(l.inviteReady, textAlign: TextAlign.center),
-            const SizedBox(height: 16),
-            Center(
-              child: Container(
-                color: Colors.white,
-                padding: const EdgeInsets.all(12),
-                child: QrImageView(
-                  data: link.qrData,
-                  size: 240,
-                  semanticsLabel: l.inviteQr,
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, 48),
-                    ),
-                    onPressed: () async {
-                      await Clipboard.setData(
-                        ClipboardData(text: link.toString()),
-                      );
-                      if (context.mounted) _snack(context, l.linkCopied);
-                    },
-                    icon: const Icon(Icons.copy),
-                    label: Text(l.copyLink),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, 48),
-                    ),
-                    onPressed: () => SharePlus.instance.share(
-                      ShareParams(text: l.inviteMessage(name, link.toString())),
-                    ),
-                    icon: const Icon(Icons.share),
-                    label: Text(l.shareLink),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Text(
-              l.inviteNextSteps,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 8),
-            TextButton.icon(
-              onPressed: () => ref.invalidate(pendingJoinsProvider),
-              icon: const Icon(Icons.refresh),
-              label: Text(l.checkForAnswers),
-            ),
-          ],
-        ],
-      ),
+    return calendarSharingScope(
+      ZtInvitePage(spaceId: spaceId, title: name, onChanged: () => _changed(ref)),
     );
   }
+}
+
+/// The invite link a scanned code holds, or a [FormatException] for any
+/// other code: the scan page then keeps scanning and says so. Which app the
+/// invite is for is checked on the join page, which says so too.
+String? readInviteCode(ZtScannedCode code) {
+  SpaceInviteLink.parse(code.text);
+  return code.text;
+}
+
+/// Scans a shared calendar's invite with the suite's QR scan page; the
+/// link, or null when the person went back. [scanView] lets tests pass a
+/// camera of their own.
+Future<String?> scanInvite(BuildContext context, {ZtScanViewBuilder? scanView}) {
+  final l = context.l10n;
+  return Navigator.of(context).push<String>(
+    MaterialPageRoute<String>(
+      builder: (_) => ZtQrScanPage<String>(
+        accept: readInviteCode,
+        title: l.scanQr,
+        wrongCode: l.inviteInvalid,
+        scanView: scanView,
+      ),
+    ),
+  );
 }
 
 /// Joins a shared calendar from an invite link (pasted, scanned, or opened
-/// from a message), then shows the code to compare with the admin.
-class JoinCalendarPage extends ConsumerStatefulWidget {
-  const JoinCalendarPage({super.key, this.initialLink});
+/// from a message), then shows the code to compare with the admin (the
+/// shared [ZtJoinSpacePage], in Calendar's words). The name suggested is
+/// the one this account already uses in its shared calendars; like
+/// before, it isn't kept anywhere else.
+class JoinCalendarPage extends ConsumerWidget {
+  const JoinCalendarPage({super.key, this.initialLink, this.scanView});
   final String? initialLink;
 
-  @override
-  ConsumerState<JoinCalendarPage> createState() => _JoinCalendarPageState();
-}
-
-class _JoinCalendarPageState extends ConsumerState<JoinCalendarPage> {
-  late final _link = TextEditingController(text: widget.initialLink);
-  final _name = TextEditingController();
-  final _form = GlobalKey<FormState>();
-  bool _busy = false;
-  String? _code;
+  /// For tests: a camera of their own for the scan page.
+  final ZtScanViewBuilder? scanView;
 
   @override
-  void initState() {
-    super.initState();
-    _name.text = _myKnownName(ref);
-  }
-
-  @override
-  void dispose() {
-    _link.dispose();
-    _name.dispose();
-    super.dispose();
-  }
-
-  String? _validLink(String? v) {
-    try {
-      final link = SpaceInviteLink.parse(v ?? '');
-      if (link.app != 'calendar') return context.l10n.inviteOtherApp;
-      return null;
-    } on FormatException {
-      return context.l10n.inviteInvalid;
-    }
-  }
-
-  Future<void> _scan() async {
-    final text = await Navigator.of(
-      context,
-    ).push<String>(MaterialPageRoute(builder: (_) => const _ScanPage()));
-    if (text != null) setState(() => _link.text = text);
-  }
-
-  Future<void> _join() async {
-    if (!_form.currentState!.validate()) return;
-    final l = context.l10n;
-    setState(() => _busy = true);
-    try {
-      final started = await ref
-          .read(ztSpacesProvider.notifier)
-          .answer(SpaceInviteLink.parse(_link.text), myName: _name.text.trim());
-      ref.read(sharedRevisionProvider.notifier).bump();
-      if (mounted) setState(() => _code = started.verificationCode);
-    } on SpaceRefused {
-      if (mounted) _snack(context, l.inviteUsed);
-    } on Object {
-      if (mounted) _snack(context, l.needsInternet);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    final code = _code;
-    return Scaffold(
-      appBar: AppBar(title: Text(l.joinSharedCalendar)),
-      body: code != null
-          ? ListView(
-              padding: const EdgeInsets.all(24),
-              children: [
-                const Icon(Icons.verified_user_outlined, size: 56),
-                const SizedBox(height: 16),
-                Text(
-                  l.joinCodeTitle,
-                  style: Theme.of(context).textTheme.titleLarge,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  code,
-                  textAlign: TextAlign.center,
-                  textDirection: TextDirection.ltr,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.displaySmall?.copyWith(letterSpacing: 3),
-                ),
-                const SizedBox(height: 16),
-                Text(l.joinCodeBody, textAlign: TextAlign.center),
-                const SizedBox(height: 24),
-                FilledButton(
-                  style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: Text(l.done),
-                ),
-              ],
-            )
-          : Form(
-              key: _form,
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  Text(l.joinIntro),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _link,
-                    minLines: 1,
-                    maxLines: 3,
-                    decoration: InputDecoration(
-                      labelText: l.inviteLink,
-                      suffixIcon: IconButton(
-                        tooltip: l.scanQr,
-                        icon: const Icon(Icons.qr_code_scanner),
-                        onPressed: _scan,
-                      ),
-                    ),
-                    validator: _validLink,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _name,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: InputDecoration(
-                      labelText: l.yourName,
-                      helperText: l.yourNameHint,
-                      helperMaxLines: 3,
-                    ),
-                    validator: (v) =>
-                        v == null || v.trim().isEmpty ? l.requiredField : null,
-                  ),
-                  const SizedBox(height: 24),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 48),
-                    ),
-                    onPressed: _busy ? null : _join,
-                    child: Text(l.join),
-                  ),
-                ],
-              ),
-            ),
-    );
-  }
-}
-
-class _ScanPage extends StatefulWidget {
-  const _ScanPage();
-
-  @override
-  State<_ScanPage> createState() => _ScanPageState();
-}
-
-class _ScanPageState extends State<_ScanPage> {
-  final _key = GlobalKey(debugLabel: 'qr');
-  bool _done = false;
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(context.l10n.scanQr)),
-    body: QRView(
-      key: _key,
-      overlay: QrScannerOverlayShape(
-        borderColor: Theme.of(context).colorScheme.primary,
-        borderRadius: 12,
-        borderLength: 32,
-        borderWidth: 8,
-        cutOutSize: 260,
-      ),
-      onQRViewCreated: (controller) {
-        controller.scannedDataStream.listen((b) {
-          final code = b.code;
-          if (_done || code == null) return;
-          try {
-            SpaceInviteLink.parse(code);
-          } on FormatException {
-            return;
-          }
-          _done = true;
-          controller.pauseCamera();
-          if (context.mounted) Navigator.of(context).pop(code);
-        });
-      },
+  Widget build(BuildContext context, WidgetRef ref) => calendarSharingScope(
+    ZtJoinSpacePage(
+      initialLink: initialLink,
+      scan: (context) => scanInvite(context, scanView: scanView),
+      readName: (ref) async => _myKnownName(ref),
+      saveName: (_, _) async {},
+      onJoined: (_) => _changed(ref),
     ),
   );
 }

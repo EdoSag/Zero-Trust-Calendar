@@ -24,21 +24,45 @@ dependencies:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zero_trust_core
-      ref: 53597a6f53a449e4e6d877410ae1b3071868a85b  # v1.4.0
+      # Core Dev at the release D commit, not a release (v1.4.0 is the latest
+      # tag). zt_sharing_ui, zt_keyboard_pick and zt_qr_scan reach the core
+      # by this commit, and pub needs them all to name the core the same way.
+      ref: f96b1b04ff4959ab101ac30c538e87c3298838c2  # Core Dev, release D (not a release)
+  # The shared sharing screens (people, invite, join, compare codes) in
+  # Calendar's words, and the ZT Family circle reader and publisher.
+  zt_sharing_ui:
+    git:
+      url: https://github.com/EdoSag/Zero-Trust-Core.git
+      path: packages/zt_sharing_ui
+      ref: f96b1b04ff4959ab101ac30c538e87c3298838c2  # Core Dev, release D (not a release)
+  # ZT Keyboard's "Insert from ZT apps" key and ZT Time's event link: who may
+  # ask, the request, the answer and the pick page, shared by the suite.
+  zt_keyboard_pick:
+    git:
+      url: https://github.com/EdoSag/Zero-Trust-Core.git
+      path: packages/zt_keyboard_pick
+      ref: f96b1b04ff4959ab101ac30c538e87c3298838c2  # Core Dev, release D (not a release)
+  # The suite's QR scan page (a shared calendar's invite), with the scanner
+  # it needs.
+  zt_qr_scan:
+    git:
+      url: https://github.com/EdoSag/Zero-Trust-Core.git
+      path: packages/zt_qr_scan
+      ref: f96b1b04ff4959ab101ac30c538e87c3298838c2  # Core Dev, release D (not a release)
   # The Planner's engine (R0, R1): pure Dart, fits tasks into free time.
   # Independent of zero_trust_core, so it may be newer.
   zt_scheduler:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zt_scheduler
-      ref: 53597a6f53a449e4e6d877410ae1b3071868a85b  # v1.4.0
+      ref: f96b1b04ff4959ab101ac30c538e87c3298838c2  # Core Dev, release D (not a release)
   # Quick add can ask ZT Assist, the AI on the same phone, to read a typed
   # line. Independent of zero_trust_core, so it may be newer.
   zt_assist:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zt_assist
-      ref: 53597a6f53a449e4e6d877410ae1b3071868a85b  # v1.4.0
+      ref: f96b1b04ff4959ab101ac30c538e87c3298838c2  # Core Dev, release D (not a release)
   # Reading ZT Notes, Tasks and Contacts from the same account: the other
   # apps' keys, a read-only sync backend and Calendar's own copies
   # (calendar_notes, calendar_tasks, calendar_contacts), plus the readers.
@@ -46,26 +70,26 @@ dependencies:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zt_suite_items
-      ref: 53597a6f53a449e4e6d877410ae1b3071868a85b  # v1.4.0
+      ref: f96b1b04ff4959ab101ac30c538e87c3298838c2  # Core Dev, release D (not a release)
   # Repeating-event rules (RecurrenceRule), the .ics reader and the public
   # holiday feeds. Pure Dart.
   zt_recurrence:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zt_recurrence
-      ref: 53597a6f53a449e4e6d877410ae1b3071868a85b  # v1.4.0
+      ref: f96b1b04ff4959ab101ac30c538e87c3298838c2  # Core Dev, release D (not a release)
   # Quick add's reading of a typed line. Pure Dart.
   zt_quick_add:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zt_quick_add
-      ref: 53597a6f53a449e4e6d877410ae1b3071868a85b  # v1.4.0
+      ref: f96b1b04ff4959ab101ac30c538e87c3298838c2  # Core Dev, release D (not a release)
   # Event reminders and new-booking notifications on the phone.
   zt_reminders:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zt_reminders
-      ref: 53597a6f53a449e4e6d877410ae1b3071868a85b  # v1.4.0
+      ref: f96b1b04ff4959ab101ac30c538e87c3298838c2  # Core Dev, release D (not a release)
   flutter_riverpod: ^3.5.0
   supabase_flutter: ^2.9.0
   flutter_dotenv: ^6.0.1
@@ -79,8 +103,6 @@ dependencies:
   archive: ^4.0.9
   home_widget: ^0.9.3
   uuid: ^4.5.1
-  qr_flutter: ^4.1.0
-  qr_code_scanner_plus: ">=2.1.2 <2.2.0"
   basic_utils: ^5.8.2
   pointycastle: ^4.0.0
   crypto: ^3.0.8
@@ -93,7 +115,7 @@ dev_dependencies:
     git:
       url: https://github.com/EdoSag/Zero-Trust-Core.git
       path: packages/zt_release_checks
-      ref: 53597a6f53a449e4e6d877410ae1b3071868a85b  # v1.4.0
+      ref: f96b1b04ff4959ab101ac30c538e87c3298838c2  # Core Dev, release D (not a release)
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0

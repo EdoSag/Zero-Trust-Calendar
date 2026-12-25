@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
+import 'package:zt_sharing_ui/zt_sharing_ui.dart' show ZtFamilyPublisher, ztFamilyPublisherProvider;
 
 import '../model/calendar_event.dart';
 import 'event_actions.dart';
@@ -109,10 +110,12 @@ class CalendarRepository {
     return null;
   }
 
-  Future<void> _deleteFromCircle(String spaceId, String eventId) async {
-    await _ref.read(ztFamilySpacesProvider.notifier).delete(spaceId, familyEventItemId(eventId));
-    _ref.read(familyRevisionProvider.notifier).bump();
-  }
+  /// Writes to the circles go through Core's shared publisher: refused
+  /// while locked, and the circles read again after each one.
+  ZtFamilyPublisher get _publisher => _ref.read(ztFamilyPublisherProvider);
+
+  Future<void> _deleteFromCircle(String spaceId, String eventId) =>
+      _publisher.delete(spaceId, familyEventItemId(eventId));
 
   /// The space an event is stored in now, or null for the account's own
   /// store (or nowhere yet).
@@ -142,12 +145,11 @@ class CalendarRepository {
       final own = await (await _store).get(event.id);
       final ownLive = own != null && !own.deleted;
       final fromShared = await _spaceHolding(event.id);
-      await _ref.read(ztFamilySpacesProvider.notifier).save(
+      await _publisher.save(
         circle,
         familyEventItemId(event.id),
         familyEventJson(withCreated, now: DateTime.now()),
       );
-      _ref.read(familyRevisionProvider.notifier).bump();
       // Only once the new copy is saved: a failed move must not lose it.
       if (ownLive && fromShared == null) await _deleteOwn(event.id);
       if (fromShared != null) await _deleteShared(fromShared, event.id);

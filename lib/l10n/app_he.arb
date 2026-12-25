@@ -365,6 +365,7 @@
   "roleMember": "חבר/ה",
   "roleAdminHint": "מנהלים גם מזמינים ומסירים אנשים ומשנים את שם היומן.",
   "roleMemberHint": "חברים רואים, מוסיפים ומשנים אירועים.",
+  "inviteAsAdmin": "הזמנה כמנהל/ת",
   "memberOptions": "אפשרויות חבר/ה",
   "makeMember": "הפיכה לחבר/ה",
   "makeAdmin": "הפיכה למנהל/ת",

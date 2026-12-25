@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
@@ -7,8 +6,9 @@ import 'package:zerotrust_calendar/app/calendar_config.dart';
 import 'package:zerotrust_calendar/data/subscriptions.dart';
 import 'package:zerotrust_calendar/l10n/l10n.dart';
 import 'package:zerotrust_calendar/model/calendar_event.dart';
-import 'package:zerotrust_calendar/platform/channels.dart';
-import 'package:zerotrust_calendar/ui/pick_for_keyboard_page.dart';
+import 'package:zerotrust_calendar/ui/event_pick.dart';
+import 'package:zt_keyboard_pick/testing.dart';
+import 'package:zt_keyboard_pick/zt_keyboard_pick.dart';
 
 void main() {
   final now = DateTime(2026, 11, 22, 9, 30);
@@ -75,8 +75,15 @@ void main() {
     expect(pickOccurrences(events, now, 'zzz'), isEmpty);
   });
 
-  Future<String? Function()> open(WidgetTester tester) async {
-    String? picked = 'unset';
+  /// Calendar as AppGate opens the pick once unlocked:
+  /// `takeCalendarKeyboardPick` over a fake way to the asking app. The
+  /// returned function gives the text handed back (null: nothing yet, or
+  /// nothing).
+  Future<String? Function()> open(WidgetTester tester, {FakeZtKeyboardPick? fake}) async {
+    final picks = fake ?? FakeZtKeyboardPick(pending: const ZtPickRequest());
+    final previous = ZtKeyboardPick.instance;
+    ZtKeyboardPick.instance = picks;
+    addTearDown(() => ZtKeyboardPick.instance = previous);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [allEventsProvider.overrideWithValue(AsyncData(events))],
@@ -88,11 +95,7 @@ void main() {
             builder: (context) => Scaffold(
               body: Center(
                 child: TextButton(
-                  onPressed: () async {
-                    picked = await Navigator.of(context).push<String>(
-                      MaterialPageRoute(builder: (_) => PickForKeyboardPage(now: now)),
-                    );
-                  },
+                  onPressed: () => takeCalendarKeyboardPick(context, now: now),
                   child: const Text('open'),
                 ),
               ),
@@ -104,7 +107,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    return () => picked;
+    return () => picks.answers.isEmpty ? null : picks.answers.single?.text;
   }
 
   testWidgets('Today types the date', (tester) async {
@@ -161,17 +164,44 @@ void main() {
     expect(picked(), 'Thursday, November 26, 2026 to Saturday, November 28, 2026');
   });
 
-  testWidgets('the picked text goes back over the text_pick channel', (tester) async {
-    const channel = MethodChannel('zt_calendar/text_pick');
-    final calls = <MethodCall>[];
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
-      calls.add(call);
-      return call.method == 'isPick' ? true : null;
-    });
-    expect(await KeyboardPick.requested(), isTrue);
-    await KeyboardPick.finish('hello');
-    expect(calls.map((c) => c.method), ['isPick', 'finish']);
-    expect(calls.last.arguments, {'text': 'hello'});
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
+  testWidgets('only the tapped text goes back; back answers nothing', (tester) async {
+    final picks = FakeZtKeyboardPick(pending: const ZtPickRequest());
+    await open(tester, fake: picks);
+    await tester.tap(find.text('Tomorrow'));
+    await tester.pumpAndSettle();
+    expect(picks.answers, [const ZtPickAnswer('Monday, November 23, 2026')]);
+
+    picks.pending = const ZtPickRequest();
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(picks.answers.last, isNull);
+    expect(picks.answers, hasLength(2));
+  });
+
+  testWidgets('another date answers the day picked, or nothing yet', (tester) async {
+    final picks = FakeZtKeyboardPick(pending: const ZtPickRequest());
+    await open(tester, fake: picks);
+    await tester.tap(find.text('Another date'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    // Still on the pick page, nothing sent.
+    expect(find.text('Insert into ZT Keyboard'), findsOneWidget);
+    expect(picks.answers, isEmpty);
+    await tester.tap(find.text('Another date'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('25'));
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(picks.answers, [const ZtPickAnswer('Wednesday, November 25, 2026')]);
+  });
+
+  testWidgets('no pick page without a request', (tester) async {
+    final picks = FakeZtKeyboardPick();
+    await open(tester, fake: picks);
+    expect(find.text('Insert into ZT Keyboard'), findsNothing);
+    expect(picks.answers, isEmpty);
   });
 }

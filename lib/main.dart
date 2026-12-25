@@ -6,6 +6,7 @@ import 'data/shared_calendars.dart';
 import 'app/app_gate.dart';
 import 'app/calendar_config.dart';
 import 'l10n/l10n.dart';
+import 'ui/shared_calendar_pages.dart' show calendarSharingScope;
 
 /// The core's start: the language picked in Settings (so the first frame
 /// is already in it), the account server, and the links in account emails
@@ -32,6 +33,9 @@ class ZeroTrustCalendarApp extends StatelessWidget {
       // On-device task switcher label; the store name is Zero-Trust Calendar.
       title: 'ZT Calendar',
       localizationsDelegates: const [AppL10n.delegate],
+      // Calendar's words ("Admin", "Leave calendar") on the shared sharing
+      // screens.
+      builder: (context, child) => calendarSharingScope(child!),
       home: home,
     );
   }

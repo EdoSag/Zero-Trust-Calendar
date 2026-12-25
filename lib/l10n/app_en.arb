@@ -989,6 +989,7 @@
   "roleMember": "Member",
   "roleAdminHint": "Admins also invite and remove people, and rename the calendar.",
   "roleMemberHint": "Members see, add and change events.",
+  "inviteAsAdmin": "Invite as an admin",
   "memberOptions": "Member options",
   "makeMember": "Make a member",
   "makeAdmin": "Make an admin",
