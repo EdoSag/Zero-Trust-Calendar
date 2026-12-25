@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zero_trust_core/zero_trust_core.dart';
+import 'package:zt_sharing_ui/zt_sharing_ui.dart' show ztFamilyCirclesProvider;
 
 import '../model/calendar_event.dart';
 
@@ -109,27 +110,17 @@ FamilyCircleCalendar readFamilyCircle(String spaceId, Iterable<LocalItem> items)
   return FamilyCircleCalendar(spaceId: spaceId, name: name, events: events);
 }
 
-/// Bumped after every local write to a family circle, so screens update at
-/// once even offline.
-final familyRevisionProvider = NotifierProvider<FamilyRevision, int>(FamilyRevision.new);
-
-class FamilyRevision extends Notifier<int> {
-  @override
-  int build() => 0;
-  void bump() => state++;
-}
-
 /// The account's family circles this phone can open, as calendars. Empty
 /// while locked, or with no circle (or no ZT Family) on the account.
+///
+/// Read through Core's shared family-circle reader
+/// (`ztFamilyCirclesProvider` in zt_sharing_ui): nothing while locked
+/// (without opening the family spaces), and read again after every write
+/// made through the shared publisher (`ztFamilyPublisherProvider`), which
+/// [CalendarRepository] and the hub summaries use.
 final familyCirclesProvider = FutureProvider<List<FamilyCircleCalendar>>((ref) async {
-  ref.watch(familyRevisionProvider);
-  // Locked: nothing to open (and no family spaces to start watching).
-  if (ref.watch(vaultControllerProvider) is! VaultUnlocked) return const [];
-  final circles = ref.watch(ztFamilySpacesProvider);
-  return [
-    for (final e in circles.entries)
-      if (e.space case final space?) readFamilyCircle(e.info.id, await space.store.all()),
-  ];
+  final circles = await ref.watch(ztFamilyCirclesProvider.future);
+  return [for (final c in circles) readFamilyCircle(c.spaceId, c.items)];
 });
 
 /// The circles' events, ready to merge with the account's own.

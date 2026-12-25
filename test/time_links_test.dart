@@ -8,7 +8,9 @@ import 'package:zerotrust_calendar/data/time_links.dart';
 import 'package:zerotrust_calendar/l10n/l10n.dart';
 import 'package:zerotrust_calendar/model/calendar_event.dart';
 import 'package:zerotrust_calendar/ui/import_sheet.dart';
-import 'package:zerotrust_calendar/ui/pick_for_keyboard_page.dart';
+import 'package:zerotrust_calendar/ui/event_pick.dart';
+import 'package:zt_keyboard_pick/testing.dart';
+import 'package:zt_keyboard_pick/zt_keyboard_pick.dart';
 
 void main() {
   final now = DateTime(2026, 11, 22, 9, 30);
@@ -45,28 +47,33 @@ void main() {
   });
 
   test('a picked event goes to the channel with epoch milliseconds', () {
-    final item = PickedItem(
-      text: 'Dentist',
-      id: 'dentist',
-      title: 'Dentist',
-      start: dentist.start,
-      end: dentist.end,
+    final answer = ZtPickAnswer(
+      'Dentist',
+      item: ZtPickItem(id: 'dentist', title: 'Dentist', start: dentist.start, end: dentist.end),
     );
-    expect(item.toChannel(), {
-      'id': 'dentist',
+    expect(answer.toChannel(), {
+      'text': 'Dentist',
+      'itemId': 'dentist',
       'title': 'Dentist',
       'startMs': dentist.start.millisecondsSinceEpoch,
       'endMs': dentist.end.millisecondsSinceEpoch,
     });
     // All day: no times, so ZT Time asks about a timer instead.
-    expect(const PickedItem(text: 'Trip', id: 'trip', title: 'Trip').toChannel(), {
-      'id': 'trip',
+    expect(const ZtPickAnswer('Trip', item: ZtPickItem(id: 'trip', title: 'Trip')).toChannel(), {
+      'text': 'Trip',
+      'itemId': 'trip',
       'title': 'Trip',
     });
   });
 
-  Future<Object? Function()> open(WidgetTester tester, {required bool wantItem}) async {
-    Object? picked;
+  /// ZT Time's request (WANT_ITEM) or the keyboard's, through
+  /// `takeCalendarKeyboardPick` over a fake way to the asking app; the
+  /// returned function gives the answer handed back.
+  Future<ZtPickAnswer? Function()> open(WidgetTester tester, {required bool wantItem}) async {
+    final picks = FakeZtKeyboardPick(pending: ZtPickRequest(wantsItem: wantItem));
+    final previous = ZtKeyboardPick.instance;
+    ZtKeyboardPick.instance = picks;
+    addTearDown(() => ZtKeyboardPick.instance = previous);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [allEventsProvider.overrideWithValue(AsyncData([dentist, standup, trip]))],
@@ -78,13 +85,7 @@ void main() {
             builder: (context) => Scaffold(
               body: Center(
                 child: TextButton(
-                  onPressed: () async {
-                    picked = await Navigator.of(context).push<Object>(
-                      MaterialPageRoute(
-                        builder: (_) => PickForKeyboardPage(now: now, wantItem: wantItem),
-                      ),
-                    );
-                  },
+                  onPressed: () => takeCalendarKeyboardPick(context, now: now),
                   child: const Text('open'),
                 ),
               ),
@@ -96,16 +97,18 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    return () => picked;
+    return () => picks.answers.isEmpty ? null : picks.answers.single;
   }
 
   testWidgets('ZT Time asking for an event gets it at the first tap', (tester) async {
     final picked = await open(tester, wantItem: true);
     await tester.tap(find.text('Dentist'));
     await tester.pumpAndSettle();
-    final item = picked() as PickedItem;
+    final answer = picked()!;
+    final item = answer.item!;
     expect(item.id, 'dentist');
-    expect(item.text, 'Dentist');
+    expect(answer.text, 'Dentist');
+    expect(item.title, 'Dentist');
     expect(item.start, DateTime(2026, 11, 24, 10));
     expect(item.end, DateTime(2026, 11, 24, 11));
   });
@@ -114,7 +117,7 @@ void main() {
     final picked = await open(tester, wantItem: true);
     await tester.tap(find.text('Standup').first);
     await tester.pumpAndSettle();
-    final item = picked() as PickedItem;
+    final item = picked()!.item!;
     expect(parseTimeItemId(item.id).occurrence, DateTime(2026, 11, 23, 8));
     expect(item.start, DateTime(2026, 11, 23, 8));
   });
@@ -123,7 +126,14 @@ void main() {
     final picked = await open(tester, wantItem: true);
     await tester.tap(find.text('Today'));
     await tester.pumpAndSettle();
-    expect(picked(), 'Sunday, November 22, 2026');
+    expect(picked(), const ZtPickAnswer('Sunday, November 22, 2026'));
+  });
+
+  testWidgets('an all-day event goes without times, so ZT Time offers a timer', (tester) async {
+    final picked = await open(tester, wantItem: true);
+    await tester.tap(find.text('Trip'));
+    await tester.pumpAndSettle();
+    expect(picked(), const ZtPickAnswer('Trip', item: ZtPickItem(id: 'trip', title: 'Trip')));
   });
 
   testWidgets('the keyboard still chooses what to type of an event', (tester) async {

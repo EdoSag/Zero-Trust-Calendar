@@ -23,24 +23,6 @@ String timeItemId(CalendarEvent event, DateTime occurrenceStart) =>
   );
 }
 
-/// An event picked for ZT Time, sent with the picked text.
-@immutable
-class PickedItem {
-  const PickedItem({required this.text, required this.id, required this.title, this.start, this.end});
-  final String text;
-  final String id;
-  final String title;
-  final DateTime? start;
-  final DateTime? end;
-
-  Map<String, Object?> toChannel() => {
-    'id': id,
-    'title': title,
-    if (start != null) 'startMs': start!.millisecondsSinceEpoch,
-    if (end != null) 'endMs': end!.millisecondsSinceEpoch,
-  };
-}
-
 bool get _android => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
 /// ZT Time on this phone.

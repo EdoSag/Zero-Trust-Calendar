@@ -55,7 +55,7 @@
             </intent-filter>
             <!-- ZT Keyboard's "Insert from ZT apps" key: pick a date or an event's time to
                  type. MainActivity only answers a caller signed with this app's own key
-                 (see TextPick). -->
+                 (see ZtKeyboardPick in Core's zt_keyboard_pick). -->
             <intent-filter>
                 <action android:name="bz.zerotrust.action.PICK_TEXT"/>
                 <category android:name="android.intent.category.DEFAULT"/>

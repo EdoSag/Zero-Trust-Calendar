@@ -2287,6 +2287,12 @@ abstract class AppL10n {
   /// **'Members see, add and change events.'**
   String get roleMemberHint;
 
+  /// No description provided for @inviteAsAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite as an admin'**
+  String get inviteAsAdmin;
+
   /// No description provided for @memberOptions.
   ///
   /// In en, this message translates to:

@@ -8,6 +8,8 @@ import 'package:zerotrust_calendar/ui/desktop_bridge_page.dart';
 import 'package:zerotrust_calendar/ui/find_a_time_page.dart';
 import 'package:zerotrust_calendar/model/calendar_event.dart';
 import 'package:zerotrust_calendar/ui/shared_calendar_pages.dart';
+import 'package:zt_qr_scan/zt_qr_scan.dart';
+import 'package:zt_sharing_ui/zt_sharing_ui.dart' show ztPendingJoinsProvider;
 
 import 'home_page_test.dart' show app, expectTappableOnScreen, usePhoneScreen;
 
@@ -32,13 +34,34 @@ class _RunningBridge extends DesktopBridgeController {
   Future<void> refreshAddress() async {}
 }
 
+/// A camera view with no camera: the test reads the codes itself.
+class _Camera implements ZtScanCamera {
+  ZtScanViewRequest? request;
+
+  Widget build(BuildContext context, ZtScanViewRequest r) {
+    request = r;
+    return const ColoredBox(key: Key('fake-camera'), color: Colors.black);
+  }
+
+  void read(String text) => request!.onCode(ZtScannedCode(text));
+
+  @override
+  Future<void> pause() async {}
+
+  @override
+  Future<bool> hasLight() async => false;
+
+  @override
+  Future<void> toggleLight() async {}
+}
+
 Widget sharingApp(Widget home, {Locale? locale}) => app(
   home,
   const [],
   locale: locale,
   overrides: [
     sharedCalendarsProvider.overrideWith((ref) async => const []),
-    pendingJoinsProvider.overrideWith((ref) async => const <PendingJoin>[]),
+    ztPendingJoinsProvider.overrideWith((ref) async => const <PendingJoin>[]),
     desktopBridgeProvider.overrideWith(_RunningBridge.new),
   ],
 );
@@ -81,6 +104,31 @@ void main() {
       );
     });
   }
+
+  test('a scanned code that is no invite link is refused', () {
+    expect(
+      () => readInviteCode(const ZtScannedCode('https://example.com')),
+      throwsFormatException,
+    );
+  });
+
+  testWidgets('join page: the QR scan keeps scanning a wrong code, in '
+      'Calendar\'s words, and fills in an invite', (tester) async {
+    usePhoneScreen(tester);
+    final camera = _Camera();
+    await tester.pumpWidget(
+      sharingApp(JoinCalendarPage(scanView: camera.build)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Join a shared calendar'), findsOneWidget);
+    await tester.tap(find.byTooltip('Scan QR code'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('fake-camera')), findsOneWidget);
+    camera.read('https://example.com');
+    await tester.pump();
+    expect(find.text("That isn't a Zero-Trust invite link."), findsOneWidget);
+    expect(find.byKey(const Key('fake-camera')), findsOneWidget);
+  });
 
   testWidgets('the + on Calendars offers new, shared, family and join', (
     tester,

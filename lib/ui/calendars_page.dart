@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
+import 'package:zt_sharing_ui/zt_sharing_ui.dart' show ztPendingJoinsProvider;
 
 import '../data/calendar_store.dart';
 import '../data/family_circles.dart';
@@ -23,7 +24,7 @@ class CalendarsPage extends ConsumerWidget {
     final calendars = ref.watch(calendarsProvider).value ?? const [ZtCalendarInfo.personal];
     final events = ref.watch(allEventsProvider).value ?? const <CalendarEvent>[];
     final shared = ref.watch(sharedCalendarsProvider).value ?? const <SharedCalendar>[];
-    final joins = ref.watch(pendingJoinsProvider).value ?? const [];
+    final joins = ref.watch(ztPendingJoinsProvider).value ?? const [];
     final waiting = [for (final s in shared) if (s.waiting) s];
     final plannerOn = ref.watch(plannerSettingsProvider).value?.enabled ?? false;
     return Scaffold(

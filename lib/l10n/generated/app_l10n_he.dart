@@ -1468,6 +1468,9 @@ class AppL10nHe extends AppL10n {
   String get roleMemberHint => 'חברים רואים, מוסיפים ומשנים אירועים.';
 
   @override
+  String get inviteAsAdmin => 'הזמנה כמנהל/ת';
+
+  @override
   String get memberOptions => 'אפשרויות חבר/ה';
 
   @override

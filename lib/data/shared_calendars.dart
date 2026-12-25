@@ -275,6 +275,13 @@ class SharedCalendarActions {
     _changed();
   }
 
+  /// After leaving [spaceId] or deleting it (the shared people screen does
+  /// that): forgets this member's own colour and hidden choice for it.
+  Future<void> forgetChoice(String spaceId) async {
+    await _forgetChoice(spaceId);
+    _changed();
+  }
+
   Future<void> _forgetChoice(String spaceId) async {
     final id = sharedCalendarId(spaceId);
     final store = await _ref.read(ztLocalStoreProvider.future);

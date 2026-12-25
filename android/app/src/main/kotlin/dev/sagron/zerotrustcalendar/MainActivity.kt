@@ -11,6 +11,7 @@ import android.os.Looper
 import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
 import dev.sagron.zerotrustcalendar.phone.PhoneCalendar
+import dev.sagron.zt_keyboard_pick.ZtKeyboardPick
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -29,6 +30,9 @@ import java.io.File
  *   with, until the unlocked app takes them.
  * - `zt_calendar/phone_calendar` copies events into Android's calendar,
  *   only for calendars the user turned on (see PhoneCalendar).
+ *
+ * ZT Keyboard's "Insert from ZT apps" key and ZT Time's event link go through
+ * Core's zt_keyboard_pick ([ZtKeyboardPick]).
  */
 class MainActivity : FlutterFragmentActivity() {
     private var files: MethodChannel? = null
@@ -39,38 +43,18 @@ class MainActivity : FlutterFragmentActivity() {
     /** Waiting for ZT Time's answer to "Log as time entry" (see [ZtLinks]). */
     private var trackResult: MethodChannel.Result? = null
 
-    /** ZT Keyboard is waiting for the user to pick a text here (see [TextPick]). */
-    private var pickingText = false
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (TextPick.isPick(intent)) {
-            // Only another Zero-Trust app may ask; anyone else gets nothing.
-            if (TextPick.callerAllowed(this)) pickingText = true else TextPick.answer(this, null)
-        }
+        // ZT Keyboard's "Insert from ZT apps" key and ZT Time's event link (Core's
+        // zt_keyboard_pick): only another Zero-Trust app, signed with this app's key,
+        // may ask; anyone else is answered nothing and the screen closes. The Dart
+        // side reads the request once unlocked.
+        ZtKeyboardPick.onCreate(this)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
-        MethodChannel(messenger, "zt_calendar/text_pick").setMethodCallHandler { call, result ->
-            when (call.method) {
-                // configureFlutterEngine runs inside super.onCreate, before pickingText is
-                // set, so the question is answered from the intent and the caller check.
-                "isPick" -> result.success(TextPick.isPick(intent) && TextPick.callerAllowed(this))
-                // ZT Time asks for an event, not only a text (WANT_ITEM).
-                "wantsItem" -> result.success(TextPick.isPick(intent) && ZtLinks.wantsItem(intent))
-                "finish" -> {
-                    // Answers only the screen the keyboard itself opened.
-                    if (pickingText) {
-                        pickingText = false
-                        TextPick.answer(this, call.argument<String>("text"), call.argument<Map<String, Any?>>("item"))
-                    }
-                    result.success(null)
-                }
-                else -> result.notImplemented()
-            }
-        }
         MethodChannel(messenger, "zt_calendar/apps").setMethodCallHandler { call, result ->
             when (call.method) {
                 "timeInstalled" -> result.success(ZtLinks.timeInstalled(this))
@@ -157,7 +141,7 @@ class MainActivity : FlutterFragmentActivity() {
         super.onNewIntent(intent)
         // A pick request is only honoured when it opens its own screen (onCreate), where
         // Android tells who is asking.
-        if (TextPick.isPick(intent)) return
+        if (ZtKeyboardPick.isPick(intent)) return
         setIntent(intent)
         handleIntent(intent)
     }

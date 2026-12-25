@@ -1472,6 +1472,9 @@ class AppL10nEn extends AppL10n {
   String get roleMemberHint => 'Members see, add and change events.';
 
   @override
+  String get inviteAsAdmin => 'Invite as an admin';
+
+  @override
   String get memberOptions => 'Member options';
 
   @override
